@@ -53,13 +53,13 @@ jobs:
         name: Show affected projects
         run: |
           workspace graph
-          echo "projects=$(workspace list -a --format json)" >> "$GITHUB_OUTPUT"
+          echo "projects=$(workspace list --affected --format json)" >> "$GITHUB_OUTPUT"
 
       - name: Setup affected projects
-        run: workspace run -a -- mise install -y
+        run: workspace run --affected -- mise install -y
 
       - name: Check affected projects
-        run: workspace run -a -- mise run ci
+        run: workspace run --affected -- mise run ci
 
       - name: Upload docs artifact
         if: github.ref == 'refs/heads/main' && contains(fromJSON(steps.affected.outputs.projects).*.name, 'docs')

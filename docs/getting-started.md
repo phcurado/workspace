@@ -59,9 +59,9 @@ When `--head` is omitted, `workspace` compares the merge-base of `--base` and
 Pass the command to run after `--`:
 
 ```sh
-workspace run -a --base main -- mise run test
-workspace run -a --base main --lang go -- go test ./...
-workspace run -a --base main -j 4 -- mise run check
+workspace run --affected --base main -- mise run test
+workspace run --affected --base main --lang go -- go test ./...
+workspace run --affected --base main -j 4 -- mise run check
 ```
 
 Dependencies finish before dependents start. With `-j` greater than 1,
@@ -71,6 +71,6 @@ independent projects in the same wave run in parallel.
 
 ```sh
 workspace list
-workspace list -a --base main
-workspace list -a --base main --format json
+workspace list --affected --base main
+workspace list --affected --base main --format json
 ```

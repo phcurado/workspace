@@ -61,14 +61,14 @@ workspace graph --base main
 Run a command on affected projects in dependency order:
 
 ```sh
-workspace run -a --base main -- mise run test
-workspace run -a --base main --lang go -- go test ./...
+workspace run --affected --base main -- mise run test
+workspace run --affected --base main --lang go -- go test ./...
 ```
 
 List affected projects as JSON:
 
 ```sh
-workspace list -a --base main --format json
+workspace list --affected --base main --format json
 ```
 
 ```json
@@ -95,8 +95,8 @@ jobs:
       - run: curl -fsSL https://raw.githubusercontent.com/phcurado/workspace/main/install.sh | sh
 
       - run: workspace graph --base origin/main
-      - run: workspace run -a --base origin/main -- mise run lint
-      - run: workspace run -a --base origin/main -- mise run test
+      - run: workspace run --affected --base origin/main -- mise run lint
+      - run: workspace run --affected --base origin/main -- mise run test
 ```
 
 ## Commands

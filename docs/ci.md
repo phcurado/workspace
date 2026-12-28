@@ -29,13 +29,13 @@ jobs:
         run: workspace graph --base origin/main
 
       - name: Lint
-        run: workspace run -a --base origin/main -- mise run lint
+        run: workspace run --affected --base origin/main -- mise run lint
 
       - name: Test
-        run: workspace run -a --base origin/main -- mise run test
+        run: workspace run --affected --base origin/main -- mise run test
 
       - name: Build
-        run: workspace run -a --base origin/main -- mise run build
+        run: workspace run --affected --base origin/main -- mise run build
 ```
 
 You can also export `WORKSPACE_BASE=origin/main` once (in `$GITHUB_ENV` or
@@ -56,7 +56,7 @@ a push to `main`, compare against `HEAD~1`:
           fi
 
       - run: workspace graph
-      - run: workspace run -a -- mise run test
+      - run: workspace run --affected -- mise run test
 ```
 
 ## Filtering by tag or language
@@ -64,12 +64,12 @@ a push to `main`, compare against `HEAD~1`:
 Scope a CI step to a subset of affected projects:
 
 ```sh
-workspace run -a --lang go -- go test -race ./...
-workspace run -a --tag deploy -- mise run deploy
+workspace run --affected --base origin/main --lang go -- go test -race ./...
+workspace run --affected --base origin/main --tag deploy -- mise run deploy
 ```
 
 Use `-q` (`--quiet`) when a script only needs a yes/no check:
 
 ```sh
-workspace list -q -a --tag deploy && ./scripts/notify.sh
+workspace list --quiet --affected --base origin/main --tag deploy && ./scripts/notify.sh
 ```
