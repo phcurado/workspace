@@ -118,3 +118,28 @@ func TestDiscoverRootIgnoreAndProjects(t *testing.T) {
 		t.Fatalf("got %+v, want only [a]", projects)
 	}
 }
+
+func TestDiscoverExplicitRootProject(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "workspace.toml", "projects = [\".\", \"docs\"]\n")
+	writeFile(t, root, "go.mod", "module example.com/root\n\ngo 1.25\n")
+	writeFile(t, root, "docs/package.json", `{"name":"docs"}`)
+
+	projects, err := project.Discover(t.Context(), root)
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	if len(projects) != 2 {
+		t.Fatalf("got %d projects (%+v), want 2", len(projects), projects)
+	}
+	byPath := make(map[string]project.Project, len(projects))
+	for _, p := range projects {
+		byPath[p.Path] = p
+	}
+	if !reflect.DeepEqual(byPath["."].Languages, []string{"go"}) {
+		t.Errorf("root languages = %v, want [go]", byPath["."].Languages)
+	}
+	if !reflect.DeepEqual(byPath["docs"].Languages, []string{"js"}) {
+		t.Errorf("docs languages = %v, want [js]", byPath["docs"].Languages)
+	}
+}

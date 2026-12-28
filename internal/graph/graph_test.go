@@ -101,3 +101,20 @@ func TestModifiedFromChanges(t *testing.T) {
 		t.Fatalf("ModifiedFromChanges = %v, want %v", mod, want)
 	}
 }
+
+func TestModifiedFromChangesRootProjectFallback(t *testing.T) {
+	targets := []graph.WatchTarget{
+		{Name: "root", Path: "."},
+		{Name: "docs", Path: "docs", Watch: []string{"logo.png"}},
+	}
+
+	if got := graph.ModifiedFromChanges([]string{"docs/index.md"}, targets); !reflect.DeepEqual(got, map[string]bool{"docs": true}) {
+		t.Errorf("docs change = %v, want only docs", got)
+	}
+	if got := graph.ModifiedFromChanges([]string{"cmd/main.go"}, targets); !reflect.DeepEqual(got, map[string]bool{"root": true}) {
+		t.Errorf("root change = %v, want only root", got)
+	}
+	if got := graph.ModifiedFromChanges([]string{"logo.png"}, targets); !reflect.DeepEqual(got, map[string]bool{"root": true, "docs": true}) {
+		t.Errorf("watched logo change = %v, want root and docs", got)
+	}
+}

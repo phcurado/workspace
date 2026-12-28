@@ -8,3 +8,7 @@ run = "npm install && npm run dev"
 [tasks.build]
 description = "Build the VitePress documentation site"
 run = "npm ci && npm run build"
+
+[tasks.ci]
+description = "Run docs CI checks"
+depends = ["build"]

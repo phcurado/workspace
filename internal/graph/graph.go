@@ -250,14 +250,22 @@ type WatchTarget struct {
 
 // ModifiedFromChanges maps repo-relative changed file paths to modified project names.
 // A project is modified if a changed file lives inside its directory (longest-prefix
-// match) or matches any of its watch globs.
+// match, with root "." acting as the fallback for files outside child projects)
+// or matches any of its watch globs.
 func ModifiedFromChanges(changed []string, targets []WatchTarget) map[string]bool {
 	mod := make(map[string]bool)
 	for _, f := range changed {
 		bestLen := -1
 		bestName := ""
 		for _, p := range targets {
-			if p.Path == "" || p.Path == "." {
+			if p.Path == "" {
+				continue
+			}
+			if p.Path == "." {
+				if bestLen < 0 {
+					bestLen = 0
+					bestName = p.Name
+				}
 				continue
 			}
 			if f == p.Path || strings.HasPrefix(f, p.Path+"/") {

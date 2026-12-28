@@ -7,33 +7,58 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 jobs:
   ci:
     runs-on: ubuntu-latest
+    outputs:
+      docs: ${{ steps.docs.outcome == 'success' }}
     env:
       GORACE: atexit_sleep_ms=0
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - uses: jdx/mise-action@v5
 
-      - uses: actions/cache@v6
+      - run: mise trust --all
+
+      - id: base
+        name: Resolve base ref
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Show affected projects
+        run: go run ./cmd/workspace graph --base "${{ steps.base.outputs.ref }}"
+
+      - name: Setup
+        run: go run ./cmd/workspace run --affected --base "${{ steps.base.outputs.ref }}" -- mise install -y
+
+      - name: Check
+        run: go run ./cmd/workspace run --affected --base "${{ steps.base.outputs.ref }}" -- mise run ci
+
+      - id: docs
+        name: Upload docs artifact
+        if: github.ref == 'refs/heads/main' && hashFiles('docs/.vitepress/dist/index.html') != ''
+        uses: actions/upload-pages-artifact@v3
         with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-            ~/.cache/golangci-lint
-            ~/.cache/dprint
-          key: ci-${{ hashFiles('mise.toml', 'dprint.json', 'go.mod', 'go.sum') }}
-          restore-keys: ci-
-          save-always: true
+          path: docs/.vitepress/dist
 
-      - name: Lint
-        run: mise run lint
-
-      - name: Test
-        run: mise run test
-
-      - name: Build
-        run: mise run build
+  deploy-docs:
+    needs: ci
+    if: needs.ci.outputs.docs == 'true'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - id: deployment
+        name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4

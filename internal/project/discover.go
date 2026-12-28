@@ -117,7 +117,31 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 		if walkErr != nil {
 			return walkErr
 		}
-		if !d.IsDir() || path == absRoot {
+		if !d.IsDir() {
+			return nil
+		}
+		if path == absRoot {
+			if len(rootCfg.Projects) == 0 || !glob.MatchAny(rootCfg.Projects, ".") {
+				return nil
+			}
+			meta := make(map[string]ecosystem.Meta)
+			var langs []string
+			for _, eco := range ecosystems {
+				m, ok, err := eco.Detect(absRoot)
+				if err != nil {
+					return fmt.Errorf(". (%s): %w", eco.Name, err)
+				}
+				if ok {
+					langs = append(langs, eco.Name)
+					meta[eco.Name] = m
+				}
+			}
+			candidates = append(candidates, candidate{
+				rel:    ".",
+				absDir: absRoot,
+				langs:  langs,
+				meta:   meta,
+			})
 			return nil
 		}
 		base := d.Name()

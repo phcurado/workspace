@@ -44,6 +44,10 @@ run = "dprint fmt"
 description = "Format Go and Markdown files"
 depends = ["fmt:go", "fmt:docs"]
 
+[tasks.ci]
+description = "Run lint, test, and build"
+depends = ["lint", "test", "build"]
+
 [tasks.tidy]
 description = "Tidy go.mod and go.sum"
 run = "go mod tidy"
