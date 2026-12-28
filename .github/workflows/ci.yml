@@ -1,0 +1,57 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    env:
+      GORACE: atexit_sleep_ms=0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@v5
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+            ~/.cache/dprint
+          key: go-${{ hashFiles('mise.toml', 'dprint.json', 'go.mod', 'go.sum') }}
+          restore-keys: go-
+          save-always: true
+
+      - name: Lint
+        run: mise run lint
+
+      - name: Test
+        run: mise run test
+
+      - name: Build
+        run: mise run build
+
+      - name: Detect base ref
+        id: base
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build docs if affected
+        run: |
+          if [ -n "$(./bin/workspace list --affected --base "${{ steps.base.outputs.ref }}" --tag docs)" ]; then
+            mise -C docs install
+            ./bin/workspace run --affected --base "${{ steps.base.outputs.ref }}" --tag docs -- mise run build
+          fi
