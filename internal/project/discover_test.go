@@ -1,0 +1,121 @@
+package project_test
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/phcurado/workspace/internal/ecosystem"
+	"github.com/phcurado/workspace/internal/project"
+)
+
+func writeFile(t *testing.T, root, rel, content string) {
+	t.Helper()
+	full := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(full, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDiscoverPolyglotZeroSetup(t *testing.T) {
+	root := t.TempDir()
+
+	writeFile(t, root, "package.json", `{"name":"root","private":true}`)
+	writeFile(t, root, "services/api/go.mod", "module example.com/api\n\ngo 1.25\n\nrequire example.com/core v0.0.0\n")
+	writeFile(t, root, "services/api/assets/package.json", `{"name":"embedded-assets"}`)
+	writeFile(t, root, "libs/core/go.mod", "module example.com/core\n\ngo 1.25\n")
+	writeFile(t, root, "apps/platform/go.mod", "module example.com/platform\n\ngo 1.25\n\nreplace example.com/core => ../../libs/core\n")
+	writeFile(t, root, "apps/platform/package.json", `{"name":"@org/platform","dependencies":{"@org/ui":"workspace:*"}}`)
+	writeFile(t, root, "apps/platform/workspace.toml", "tags = [\"deploy\"]\nwatch = [\"platform.yaml\"]\n")
+	writeFile(t, root, "packages/ui/package.json", `{"name":"@org/ui"}`)
+	writeFile(t, root, "packages/ui/node_modules/dep/package.json", `{"name":"dep"}`)
+	writeFile(t, root, "infra/k3s/workspace.toml", "deps = [\"platform\"]\ntags = [\"infra\"]\n")
+
+	projects, err := project.Discover(t.Context(), root)
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+
+	byName := make(map[string]project.Project, len(projects))
+	for _, p := range projects {
+		byName[p.Name] = p
+	}
+
+	cases := []struct {
+		name  string
+		langs []ecosystem.Language
+		deps  []string
+	}{
+		{"api", []ecosystem.Language{ecosystem.LangGo}, []string{"core"}},
+		{"core", []ecosystem.Language{ecosystem.LangGo}, []string{}},
+		{"platform", []ecosystem.Language{ecosystem.LangGo, ecosystem.LangJS}, []string{"core", "ui"}},
+		{"ui", []ecosystem.Language{ecosystem.LangJS}, []string{}},
+		{"k3s", []ecosystem.Language{}, []string{"platform"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p, ok := byName[tc.name]
+			if !ok {
+				t.Fatalf("project %q not found", tc.name)
+			}
+			if !reflect.DeepEqual(p.Languages, tc.langs) {
+				t.Errorf("languages = %v, want %v", p.Languages, tc.langs)
+			}
+			if !reflect.DeepEqual(p.Deps, tc.deps) {
+				t.Errorf("deps = %v, want %v", p.Deps, tc.deps)
+			}
+		})
+	}
+
+	if _, bad := byName["dep"]; bad {
+		t.Fatal("node_modules package should not be discovered")
+	}
+	if _, bad := byName["assets"]; bad {
+		t.Fatal("nested assets inside an existing project should not be discovered")
+	}
+}
+
+func TestDiscoverDuplicateNameError(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "apps/api/go.mod", "module example.com/apps-api\n")
+	writeFile(t, root, "packages/api/go.mod", "module example.com/pkg-api\n")
+
+	_, err := project.Discover(t.Context(), root)
+	if !errors.Is(err, project.ErrDuplicateName) {
+		t.Fatalf("expected ErrDuplicateName, got %v", err)
+	}
+	var dupErr *project.DuplicateNameError
+	if !errors.As(err, &dupErr) || dupErr.Name != "api" {
+		t.Fatalf("unexpected DuplicateNameError: %+v", dupErr)
+	}
+
+	writeFile(t, root, "packages/api/workspace.toml", "name = \"api-lib\"\n")
+	projects, err := project.Discover(t.Context(), root)
+	if err != nil {
+		t.Fatalf("expected disambiguated Discover to succeed, got %v", err)
+	}
+	if len(projects) != 2 {
+		t.Fatalf("got %d projects, want 2", len(projects))
+	}
+}
+
+func TestDiscoverRootIgnoreAndProjects(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "workspace.toml", "ignore = [\"examples/*\"]\nprojects = [\"apps/*\"]\n")
+	writeFile(t, root, "apps/a/go.mod", "module example.com/a\n")
+	writeFile(t, root, "examples/demo/go.mod", "module example.com/demo\n")
+	writeFile(t, root, "other/b/go.mod", "module example.com/b\n")
+
+	projects, err := project.Discover(t.Context(), root)
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	if len(projects) != 1 || projects[0].Name != "a" {
+		t.Fatalf("got %+v, want only [a]", projects)
+	}
+}

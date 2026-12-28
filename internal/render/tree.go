@@ -1,0 +1,122 @@
+// Package render prints the project dependency graph as a readable tree.
+package render
+
+import (
+	"fmt"
+	"io"
+	"sort"
+	"strings"
+
+	"github.com/phcurado/workspace/internal/ecosystem"
+	"github.com/phcurado/workspace/internal/graph"
+)
+
+// Node is a project entry to render in the dependency tree.
+type Node struct {
+	Name      string
+	Languages []ecosystem.Language
+	Deps      []string
+	Status    graph.ChangeStatus
+}
+
+// Options controls tree formatting.
+type Options struct {
+	ShowStatus bool
+}
+
+// Tree renders the dependency graph starting from roots (projects nothing depends on).
+func Tree(w io.Writer, nodes []Node, opts Options) {
+	byName := make(map[string]Node, len(nodes))
+	depended := make(map[string]bool, len(nodes))
+	for _, n := range nodes {
+		byName[n.Name] = n
+		for _, d := range n.Deps {
+			depended[d] = true
+		}
+	}
+
+	var roots []string
+	for _, n := range nodes {
+		if !depended[n.Name] {
+			roots = append(roots, n.Name)
+		}
+	}
+	sort.Strings(roots)
+
+	seen := make(map[string]bool, len(nodes))
+	for i, r := range roots {
+		writeNode(w, byName, r, nil, i == len(roots)-1, true, seen, opts)
+	}
+}
+
+func writeNode(
+	w io.Writer,
+	byName map[string]Node,
+	name string,
+	ancestorContinues []bool,
+	isLastSibling bool,
+	topLevel bool,
+	seen map[string]bool,
+	opts Options,
+) {
+	n, ok := byName[name]
+	if !ok {
+		return
+	}
+
+	var b strings.Builder
+	for _, cont := range ancestorContinues {
+		if cont {
+			b.WriteString("│   ")
+		} else {
+			b.WriteString("    ")
+		}
+	}
+	if !topLevel {
+		if isLastSibling {
+			b.WriteString("└── ")
+		} else {
+			b.WriteString("├── ")
+		}
+	}
+	if opts.ShowStatus {
+		switch n.Status {
+		case graph.StatusModified:
+			b.WriteString("✚ ")
+		case graph.StatusAffected:
+			b.WriteString("● ")
+		default:
+			b.WriteString("✔ ")
+		}
+	}
+	b.WriteString(n.Name)
+	if len(n.Languages) > 0 {
+		b.WriteString(" (")
+		for i, lang := range n.Languages {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString(string(lang))
+		}
+		b.WriteString(")")
+	}
+	_, _ = fmt.Fprintln(w, b.String())
+
+	if seen[name] {
+		return
+	}
+	seen[name] = true
+
+	deps := append([]string(nil), n.Deps...)
+	sort.Strings(deps)
+	for i, depName := range deps {
+		childIsLast := i == len(deps)-1
+		var next []bool
+		if topLevel {
+			next = append([]bool(nil), ancestorContinues...)
+		} else {
+			next = append(append([]bool(nil), ancestorContinues...), !isLastSibling)
+		}
+		writeNode(w, byName, depName, next, childIsLast, false, seen, opts)
+	}
+}
