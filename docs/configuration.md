@@ -50,8 +50,8 @@ watch = [
 ]
 ```
 
-- `name`: overrides the default project name (the directory basename). Required
-  if two projects share the same directory basename.
+- `name`: overrides the default project name (the directory basename, or the
+  shortest unique path suffix when two directories share the same basename).
 - `tags`: labels used with `--tag`.
 - `deps`: extra in-repo dependencies merged with inferred dependencies.
 - `watch`: repo-relative globs outside the project directory that mark it

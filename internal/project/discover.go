@@ -34,7 +34,7 @@ type DuplicateNameError struct {
 }
 
 func (e *DuplicateNameError) Error() string {
-	return fmt.Sprintf("%s %q at %s and %s (set name in %s)", ErrDuplicateName, e.Name, e.First, e.Second, config.Filename)
+	return fmt.Sprintf("%s %q configured in both %s and %s", ErrDuplicateName, e.Name, e.First, e.Second)
 }
 
 func (e *DuplicateNameError) Unwrap() error { return ErrDuplicateName }
@@ -91,6 +91,14 @@ func Discover(ctx context.Context, root string) ([]Project, error) {
 	return DiscoverWith(ctx, root, ecosystem.Default())
 }
 
+type discoveryCandidate struct {
+	rel    string
+	absDir string
+	langs  []ecosystem.Language
+	meta   map[ecosystem.Language]ecosystem.Meta
+	cfg    config.Project
+}
+
 // DiscoverWith scans root using the supplied ecosystems.
 func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosystem) ([]Project, error) {
 	absRoot, err := filepath.Abs(root)
@@ -104,14 +112,7 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 		return nil, err
 	}
 
-	type candidate struct {
-		rel    string
-		absDir string
-		langs  []ecosystem.Language
-		meta   map[ecosystem.Language]ecosystem.Meta
-		cfg    config.Project
-	}
-	var candidates []candidate
+	var candidates []discoveryCandidate
 	var candidateRels []string
 
 	includeRoot, err := shouldIncludeRoot(absRoot, rootCfg)
@@ -146,7 +147,7 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 			if rootCfg.Root != nil {
 				rcfg = *rootCfg.Root
 			}
-			candidates = append(candidates, candidate{
+			candidates = append(candidates, discoveryCandidate{
 				rel:    ".",
 				absDir: absRoot,
 				langs:  langs,
@@ -193,7 +194,7 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 			return nil
 		}
 
-		candidates = append(candidates, candidate{
+		candidates = append(candidates, discoveryCandidate{
 			rel:    rel,
 			absDir: path,
 			langs:  langs,
@@ -218,31 +219,29 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 		return nil, err
 	}
 
+	var kept []discoveryCandidate
+	for _, c := range candidates {
+		if !ignored[c.rel] {
+			kept = append(kept, c)
+		}
+	}
+
+	names, err := resolveProjectNames(kept)
+	if err != nil {
+		return nil, err
+	}
+
 	type rawProject struct {
 		project Project
 		meta    map[ecosystem.Language]ecosystem.Meta
 		cfg     config.Project
 	}
-	var raw []rawProject
-	seenName := make(map[string]string)
-
-	for _, c := range candidates {
-		if ignored[c.rel] {
-			continue
-		}
-		name := c.cfg.Name
-		if name == "" {
-			name = filepath.Base(c.absDir)
-		}
-		if prev, exists := seenName[name]; exists {
-			return nil, &DuplicateNameError{Name: name, First: prev, Second: c.rel}
-		}
-		seenName[name] = c.rel
-
+	raw := make([]rawProject, len(kept))
+	for i, c := range kept {
 		slices.Sort(c.langs)
-		raw = append(raw, rawProject{
+		raw[i] = rawProject{
 			project: Project{
-				Name:      name,
+				Name:      names[i],
 				Path:      c.rel,
 				AbsPath:   c.absDir,
 				Languages: c.langs,
@@ -251,7 +250,7 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 			},
 			meta: c.meta,
 			cfg:  c.cfg,
-		})
+		}
 	}
 
 	sort.Slice(raw, func(i, j int) bool { return raw[i].project.Name < raw[j].project.Name })
@@ -356,6 +355,71 @@ func EvaluateChanges(ctx context.Context, root, base, head string, projects []Pr
 		IgnoreChanges: rootCfg.IgnoreChanges,
 	})
 	return g.Status(mod), nil
+}
+
+func resolveProjectNames(candidates []discoveryCandidate) ([]string, error) {
+	n := len(candidates)
+	names := make([]string, n)
+	explicit := make([]bool, n)
+	segments := make([][]string, n)
+	depth := make([]int, n)
+
+	for i, c := range candidates {
+		if c.cfg.Name != "" {
+			names[i] = c.cfg.Name
+			explicit[i] = true
+			continue
+		}
+		if c.rel == "." {
+			names[i] = filepath.Base(c.absDir)
+			segments[i] = []string{names[i]}
+			depth[i] = 1
+			continue
+		}
+		segs := strings.Split(c.rel, "/")
+		segments[i] = segs
+		depth[i] = 1
+		names[i] = segs[len(segs)-1]
+	}
+
+	for {
+		groups := make(map[string][]int, n)
+		for i, name := range names {
+			groups[name] = append(groups[name], i)
+		}
+
+		var colliding []string
+		for name, idxs := range groups {
+			if len(idxs) > 1 {
+				colliding = append(colliding, name)
+			}
+		}
+		if len(colliding) == 0 {
+			return names, nil
+		}
+		sort.Strings(colliding)
+
+		expanded := false
+		for _, name := range colliding {
+			for _, idx := range groups[name] {
+				if !explicit[idx] && depth[idx] < len(segments[idx]) {
+					depth[idx]++
+					segs := segments[idx]
+					names[idx] = strings.Join(segs[len(segs)-depth[idx]:], "/")
+					expanded = true
+				}
+			}
+		}
+		if !expanded {
+			first := colliding[0]
+			idxs := groups[first]
+			return nil, &DuplicateNameError{
+				Name:   first,
+				First:  candidates[idxs[0]].rel,
+				Second: candidates[idxs[1]].rel,
+			}
+		}
+	}
 }
 
 func shouldIncludeRoot(absRoot string, rootCfg config.Root) (bool, error) {

@@ -80,27 +80,45 @@ func TestDiscoverPolyglotZeroSetup(t *testing.T) {
 	}
 }
 
-func TestDiscoverDuplicateNameError(t *testing.T) {
+func TestDiscoverDisambiguatesSameBasename(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "infra/terraform/modules/cloudflare/email/worker/main.tf", "variable \"a\" {}\n")
+	writeFile(t, root, "infra/terraform/modules/cloudflare/worker/main.tf", "variable \"b\" {}\n")
+	writeFile(t, root, "infra/terraform/live/app/main.tf", "module \"w\" {\n  source = \"../../modules/cloudflare/worker\"\n}\n")
+
+	projects, err := project.Discover(t.Context(), root)
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	byName := make(map[string]project.Project, len(projects))
+	for _, p := range projects {
+		byName[p.Name] = p
+	}
+	if _, ok := byName["email/worker"]; !ok {
+		t.Fatalf("expected email/worker, got %+v", projects)
+	}
+	if _, ok := byName["cloudflare/worker"]; !ok {
+		t.Fatalf("expected cloudflare/worker, got %+v", projects)
+	}
+	if !reflect.DeepEqual(byName["app"].Deps, []string{"cloudflare/worker"}) {
+		t.Fatalf("app deps = %v, want [cloudflare/worker]", byName["app"].Deps)
+	}
+}
+
+func TestDiscoverDuplicateExplicitNameError(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, root, "apps/api/go.mod", "module example.com/apps-api\n")
+	writeFile(t, root, "apps/api/workspace.toml", "name = \"shared\"\n")
 	writeFile(t, root, "packages/api/go.mod", "module example.com/pkg-api\n")
+	writeFile(t, root, "packages/api/workspace.toml", "name = \"shared\"\n")
 
 	_, err := project.Discover(t.Context(), root)
 	if !errors.Is(err, project.ErrDuplicateName) {
 		t.Fatalf("expected ErrDuplicateName, got %v", err)
 	}
 	var dupErr *project.DuplicateNameError
-	if !errors.As(err, &dupErr) || dupErr.Name != "api" {
+	if !errors.As(err, &dupErr) || dupErr.Name != "shared" {
 		t.Fatalf("unexpected DuplicateNameError: %+v", dupErr)
-	}
-
-	writeFile(t, root, "packages/api/workspace.toml", "name = \"api-lib\"\n")
-	projects, err := project.Discover(t.Context(), root)
-	if err != nil {
-		t.Fatalf("expected disambiguated Discover to succeed, got %v", err)
-	}
-	if len(projects) != 2 {
-		t.Fatalf("got %d projects, want 2", len(projects))
 	}
 }
 
