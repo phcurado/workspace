@@ -43,7 +43,7 @@ func ShouldColor(w io.Writer) bool {
 	case "dumb", "linux":
 		return false
 	}
-	if os.Getenv("FORCE_COLOR") != "" || os.Getenv("CLICOLOR_FORCE") != "" {
+	if isStdio(w) && (os.Getenv("FORCE_COLOR") != "" || os.Getenv("CLICOLOR_FORCE") != "") {
 		return true
 	}
 	return IsInteractive(w)
@@ -62,7 +62,11 @@ func IsTTY(w io.Writer) bool {
 // IsInteractive reports whether w is a terminal or CI log stream where visual
 // output decoration (like left-rail prefixes) is appropriate.
 func IsInteractive(w io.Writer) bool {
-	return IsTTY(w) || os.Getenv("GITHUB_ACTIONS") == "true"
+	return IsTTY(w) || (isStdio(w) && os.Getenv("GITHUB_ACTIONS") == "true")
+}
+
+func isStdio(w io.Writer) bool {
+	return w == os.Stdout || w == os.Stderr
 }
 
 // RunHeader writes a pnpm-style project header for serial execution.

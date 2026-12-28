@@ -80,3 +80,16 @@ func TestRunOutput(t *testing.T) {
 		t.Errorf("missing failure summary:\n%s", out)
 	}
 }
+
+func TestNonStdioWriterIgnoresCIAndForceColorEnv(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "true")
+	t.Setenv("FORCE_COLOR", "1")
+	t.Setenv("CLICOLOR_FORCE", "1")
+	var buf bytes.Buffer
+	if render.ShouldColor(&buf) {
+		t.Error("ShouldColor(&buf) = true, want false")
+	}
+	if render.IsInteractive(&buf) {
+		t.Error("IsInteractive(&buf) = true, want false")
+	}
+}
