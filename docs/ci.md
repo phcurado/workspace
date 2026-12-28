@@ -73,3 +73,45 @@ Use `-q` (`--quiet`) when a script only needs a yes/no check:
 ```sh
 workspace list --quiet --affected --base origin/main --tag deploy && ./scripts/notify.sh
 ```
+
+## Parallel jobs
+
+On a single runner, pass `-j` (`--parallel`) to run independent projects
+concurrently while still respecting dependency order:
+
+```sh
+workspace run --affected --base origin/main -j 4 -- mise run test
+```
+
+To fan out across separate GitHub Actions runners, pass the JSON output of
+`workspace list` into a matrix:
+
+```yaml
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.affected.outputs.projects }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: curl -fsSL https://raw.githubusercontent.com/phcurado/workspace/main/install.sh | sh
+      - id: affected
+        run: echo "projects=$(workspace list --affected --base origin/main --format json)" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: plan
+    if: needs.plan.outputs.projects != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJson(needs.plan.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - name: Test ${{ matrix.project.name }}
+        working-directory: ${{ matrix.project.path }}
+        run: mise run test
+```
