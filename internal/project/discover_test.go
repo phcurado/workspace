@@ -122,7 +122,7 @@ func TestDiscoverRootIgnoreAndProjects(t *testing.T) {
 
 func TestDiscoverExplicitRootProject(t *testing.T) {
 	root := t.TempDir()
-	writeFile(t, root, "workspace.toml", "projects = [\".\", \"docs\"]\n")
+	writeFile(t, root, "workspace.toml", "projects = [\".\", \"docs\"]\n\n[root]\nname = \"my-root\"\ntags = [\"go\"]\n")
 	writeFile(t, root, "go.mod", "module example.com/root\n\ngo 1.25\n")
 	writeFile(t, root, "docs/package.json", `{"name":"docs"}`)
 
@@ -137,10 +137,54 @@ func TestDiscoverExplicitRootProject(t *testing.T) {
 	for _, p := range projects {
 		byPath[p.Path] = p
 	}
+	if byPath["."].Name != "my-root" || !reflect.DeepEqual(byPath["."].Tags, []string{"go"}) {
+		t.Errorf("root project = %+v, want name=my-root tags=[go]", byPath["."])
+	}
 	if !reflect.DeepEqual(byPath["."].Languages, []ecosystem.Language{ecosystem.LangGo}) {
 		t.Errorf("root languages = %v, want [go]", byPath["."].Languages)
 	}
 	if !reflect.DeepEqual(byPath["docs"].Languages, []ecosystem.Language{ecosystem.LangJS}) {
 		t.Errorf("docs languages = %v, want [js]", byPath["docs"].Languages)
+	}
+}
+
+func TestDiscoverGoWorkAutoDetectsRoot(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "go.work", "go 1.25\n\nuse (\n\t.\n\t./apps/server\n)\n")
+	writeFile(t, root, "go.mod", "module example.com/repo\n\ngo 1.25\n")
+	writeFile(t, root, "apps/server/go.mod", "module example.com/repo/apps/server\n\ngo 1.25\n\nrequire example.com/repo v0.0.0\n")
+
+	// Zero-config: go.work with `use .` auto-discovers root without workspace.toml.
+	projects, err := project.Discover(t.Context(), root)
+	if err != nil {
+		t.Fatalf("Discover zero-config: %v", err)
+	}
+	rootName := filepath.Base(root)
+	byName := make(map[string]project.Project, len(projects))
+	for _, p := range projects {
+		byName[p.Name] = p
+	}
+	if _, ok := byName[rootName]; !ok {
+		t.Fatalf("expected root project %q to be auto-discovered, got %+v", rootName, projects)
+	}
+	if !reflect.DeepEqual(byName["server"].Deps, []string{rootName}) {
+		t.Errorf("server deps = %v, want [%s]", byName["server"].Deps, rootName)
+	}
+
+	// Setting [root] name overrides the folder-derived name.
+	writeFile(t, root, "workspace.toml", "[root]\nname = \"core\"\n")
+	projects, err = project.Discover(t.Context(), root)
+	if err != nil {
+		t.Fatalf("Discover with [root]: %v", err)
+	}
+	byName = make(map[string]project.Project, len(projects))
+	for _, p := range projects {
+		byName[p.Name] = p
+	}
+	if _, ok := byName["core"]; !ok {
+		t.Fatalf("expected root project 'core', got %+v", projects)
+	}
+	if !reflect.DeepEqual(byName["server"].Deps, []string{"core"}) {
+		t.Errorf("server deps = %v, want [core]", byName["server"].Deps)
 	}
 }

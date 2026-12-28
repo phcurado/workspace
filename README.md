@@ -121,9 +121,15 @@ Add a `workspace.toml` when you need overrides.
 
 ```toml
 ignore = ["examples/*", "sandbox/**"]
+watch = ["mise.toml"]
+ignore_changes = ["LICENSE", ".goreleaser.yaml"]
 
 # Optional: limit discovery to specific paths instead of walking the repo
-# projects = ["apps/*", "packages/*"]
+# projects = [".", "apps/*", "packages/*"]
+
+# Optional: name/tags/deps/watch for "." when the repo root is a project
+# [root]
+# name = "my-project"
 ```
 
 ### Project `workspace.toml`

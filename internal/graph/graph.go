@@ -248,13 +248,28 @@ type WatchTarget struct {
 	Watch []string
 }
 
+// ChangeOptions configures repository-wide change filtering and watches.
+type ChangeOptions struct {
+	GlobalWatch   []string
+	IgnoreChanges []string
+}
+
 // ModifiedFromChanges maps repo-relative changed file paths to modified project names.
-// A project is modified if a changed file lives inside its directory (longest-prefix
-// match, with root "." acting as the fallback for files outside child projects)
-// or matches any of its watch globs.
-func ModifiedFromChanges(changed []string, targets []WatchTarget) map[string]bool {
+// Files matching IgnoreChanges are skipped. Remaining files matching GlobalWatch
+// mark every target modified; otherwise each file matches the target with the
+// longest path prefix (with "." as fallback) plus any target whose own Watch matches.
+func ModifiedFromChanges(changed []string, targets []WatchTarget, opts ChangeOptions) map[string]bool {
 	mod := make(map[string]bool)
 	for _, f := range changed {
+		if len(opts.IgnoreChanges) > 0 && glob.MatchAny(opts.IgnoreChanges, f) {
+			continue
+		}
+		if len(opts.GlobalWatch) > 0 && glob.MatchAny(opts.GlobalWatch, f) {
+			for _, p := range targets {
+				mod[p.Name] = true
+			}
+			continue
+		}
 		bestLen := -1
 		bestName := ""
 		for _, p := range targets {

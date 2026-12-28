@@ -113,6 +113,11 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 	var candidates []candidate
 	var candidateRels []string
 
+	includeRoot, err := shouldIncludeRoot(absRoot, rootCfg)
+	if err != nil {
+		return nil, err
+	}
+
 	err = filepath.WalkDir(absRoot, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -121,7 +126,7 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 			return nil
 		}
 		if path == absRoot {
-			if len(rootCfg.Projects) == 0 || !glob.MatchAny(rootCfg.Projects, ".") {
+			if !includeRoot {
 				return nil
 			}
 			meta := make(map[ecosystem.Language]ecosystem.Meta)
@@ -136,11 +141,16 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 					meta[eco.Language] = m
 				}
 			}
+			var rcfg config.Project
+			if rootCfg.Root != nil {
+				rcfg = *rootCfg.Root
+			}
 			candidates = append(candidates, candidate{
 				rel:    ".",
 				absDir: absRoot,
 				langs:  langs,
 				meta:   meta,
+				cfg:    rcfg,
 			})
 			return nil
 		}
@@ -321,8 +331,13 @@ func BuildGraph(projects []Project) (*graph.Graph, error) {
 	return graph.Build(names, deps)
 }
 
-// EvaluateChanges computes modified and affected projects against Git refs.
+// EvaluateChanges computes modified and affected projects against Git refs,
+// applying any root-level watch and ignore_changes globs from workspace.toml.
 func EvaluateChanges(ctx context.Context, root, base, head string, projects []Project, g *graph.Graph) (graph.StatusSet, error) {
+	rootCfg, _, err := config.LoadRoot(root)
+	if err != nil {
+		return graph.StatusSet{}, err
+	}
 	changed, err := git.ChangedFiles(ctx, root, base, head)
 	if err != nil {
 		return graph.StatusSet{}, err
@@ -335,8 +350,21 @@ func EvaluateChanges(ctx context.Context, root, base, head string, projects []Pr
 			Watch: p.Watch,
 		}
 	}
-	mod := graph.ModifiedFromChanges(changed, targets)
+	mod := graph.ModifiedFromChanges(changed, targets, graph.ChangeOptions{
+		GlobalWatch:   rootCfg.Watch,
+		IgnoreChanges: rootCfg.IgnoreChanges,
+	})
 	return g.Status(mod), nil
+}
+
+func shouldIncludeRoot(absRoot string, rootCfg config.Root) (bool, error) {
+	if rootCfg.Root != nil {
+		return true, nil
+	}
+	if len(rootCfg.Projects) > 0 {
+		return glob.MatchAny(rootCfg.Projects, "."), nil
+	}
+	return ecosystem.GoWorkUsesRoot(absRoot)
 }
 
 func dedupSorted(in []string) []string {

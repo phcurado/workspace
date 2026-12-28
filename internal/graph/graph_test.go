@@ -94,7 +94,7 @@ func TestModifiedFromChanges(t *testing.T) {
 	mod := graph.ModifiedFromChanges([]string{
 		"apps/web/e2e/spec.ts",
 		"shared/schema.json",
-	}, targets)
+	}, targets, graph.ChangeOptions{})
 
 	want := map[string]bool{"web-e2e": true, "web": true}
 	if !reflect.DeepEqual(mod, want) {
@@ -108,13 +108,36 @@ func TestModifiedFromChangesRootProjectFallback(t *testing.T) {
 		{Name: "docs", Path: "docs", Watch: []string{"logo.png"}},
 	}
 
-	if got := graph.ModifiedFromChanges([]string{"docs/index.md"}, targets); !reflect.DeepEqual(got, map[string]bool{"docs": true}) {
+	if got := graph.ModifiedFromChanges([]string{"docs/index.md"}, targets, graph.ChangeOptions{}); !reflect.DeepEqual(got, map[string]bool{"docs": true}) {
 		t.Errorf("docs change = %v, want only docs", got)
 	}
-	if got := graph.ModifiedFromChanges([]string{"cmd/main.go"}, targets); !reflect.DeepEqual(got, map[string]bool{"root": true}) {
+	if got := graph.ModifiedFromChanges([]string{"cmd/main.go"}, targets, graph.ChangeOptions{}); !reflect.DeepEqual(got, map[string]bool{"root": true}) {
 		t.Errorf("root change = %v, want only root", got)
 	}
-	if got := graph.ModifiedFromChanges([]string{"logo.png"}, targets); !reflect.DeepEqual(got, map[string]bool{"root": true, "docs": true}) {
+	if got := graph.ModifiedFromChanges([]string{"logo.png"}, targets, graph.ChangeOptions{}); !reflect.DeepEqual(got, map[string]bool{"root": true, "docs": true}) {
 		t.Errorf("watched logo change = %v, want root and docs", got)
+	}
+}
+
+func TestModifiedFromChangesGlobalWatchAndIgnore(t *testing.T) {
+	targets := []graph.WatchTarget{
+		{Name: "root", Path: "."},
+		{Name: "api", Path: "apps/api"},
+		{Name: "docs", Path: "docs"},
+	}
+	opts := graph.ChangeOptions{
+		GlobalWatch:   []string{"mise.toml"},
+		IgnoreChanges: []string{"README.md", "LICENSE"},
+	}
+
+	// Ignored root files do not mark "." or any other project modified.
+	if got := graph.ModifiedFromChanges([]string{"README.md", "LICENSE"}, targets, opts); len(got) != 0 {
+		t.Errorf("ignored changes = %v, want empty", got)
+	}
+
+	// Global watch marks every project modified.
+	wantAll := map[string]bool{"root": true, "api": true, "docs": true}
+	if got := graph.ModifiedFromChanges([]string{"mise.toml"}, targets, opts); !reflect.DeepEqual(got, wantAll) {
+		t.Errorf("global watch = %v, want %v", got, wantAll)
 	}
 }

@@ -37,8 +37,11 @@ func (e *UnknownKeysError) Unwrap() error { return ErrUnknownKey }
 
 // Root is the optional repo-level workspace.toml.
 type Root struct {
-	Ignore   []string `toml:"ignore"`
-	Projects []string `toml:"projects"`
+	Ignore        []string `toml:"ignore"`
+	Projects      []string `toml:"projects"`
+	Watch         []string `toml:"watch"`
+	IgnoreChanges []string `toml:"ignore_changes"`
+	Root          *Project `toml:"root"`
 }
 
 // Project is an optional per-project workspace.toml.
@@ -59,6 +62,16 @@ const starterTemplate = `# workspace.toml (optional)
 
 # Restrict discovery to specific globs instead of walking the full repository:
 # projects = ["apps/*", "packages/*"]
+
+# Repo-relative globs that mark all projects modified when changed:
+# watch = ["mise.toml"]
+
+# Repo-relative globs excluded from change detection:
+# ignore_changes = ["LICENSE"]
+
+# Metadata for the repository root "." when it is itself a project:
+# [root]
+# name = "my-project"
 `
 
 // LoadRoot reads <root>/workspace.toml. Missing file returns zero config, false, nil.

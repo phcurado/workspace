@@ -15,6 +15,26 @@ var Go = Ecosystem{
 	Dependencies: depsGo,
 }
 
+// GoWorkUsesRoot reports whether <root>/go.work exists and explicitly includes
+// the repository root "." in a use directive.
+func GoWorkUsesRoot(root string) (bool, error) {
+	path := filepath.Join(root, "go.work")
+	data, ok, err := readOptional(path)
+	if err != nil || !ok {
+		return false, err
+	}
+	wf, err := modfile.ParseWork(path, data, nil)
+	if err != nil {
+		return false, err
+	}
+	for _, u := range wf.Use {
+		if filepath.Clean(u.Path) == "." {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func detectGo(dir string) (Meta, bool, error) {
 	path := filepath.Join(dir, "go.mod")
 	data, ok, err := readOptional(path)

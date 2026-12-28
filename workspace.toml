@@ -1,1 +1,6 @@
 projects = [".", "docs"]
+watch = ["mise.toml"]
+ignore_changes = ["LICENSE", ".goreleaser.yaml"]
+
+[root]
+name = "workspace"

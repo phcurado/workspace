@@ -25,7 +25,16 @@ func TestLoadRootMissing(t *testing.T) {
 
 func TestLoadRootValid(t *testing.T) {
 	dir := t.TempDir()
-	content := "ignore = [\"examples/*\", \"sandbox/**\"]\nprojects = [\"apps/*\", \"packages/*\"]\n"
+	content := `
+ignore = ["examples/*", "sandbox/**"]
+projects = [".", "apps/*", "packages/*"]
+watch = ["mise.toml"]
+ignore_changes = ["LICENSE", "*.md"]
+
+[root]
+name = "core-root"
+tags = ["go"]
+`
 	if err := os.WriteFile(filepath.Join(dir, config.Filename), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -36,8 +45,17 @@ func TestLoadRootValid(t *testing.T) {
 	if !reflect.DeepEqual(cfg.Ignore, []string{"examples/*", "sandbox/**"}) {
 		t.Errorf("Ignore = %v", cfg.Ignore)
 	}
-	if !reflect.DeepEqual(cfg.Projects, []string{"apps/*", "packages/*"}) {
+	if !reflect.DeepEqual(cfg.Projects, []string{".", "apps/*", "packages/*"}) {
 		t.Errorf("Projects = %v", cfg.Projects)
+	}
+	if !reflect.DeepEqual(cfg.Watch, []string{"mise.toml"}) {
+		t.Errorf("Watch = %v", cfg.Watch)
+	}
+	if !reflect.DeepEqual(cfg.IgnoreChanges, []string{"LICENSE", "*.md"}) {
+		t.Errorf("IgnoreChanges = %v", cfg.IgnoreChanges)
+	}
+	if cfg.Root == nil || cfg.Root.Name != "core-root" || !reflect.DeepEqual(cfg.Root.Tags, []string{"go"}) {
+		t.Errorf("Root = %+v", cfg.Root)
 	}
 }
 
