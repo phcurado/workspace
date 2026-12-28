@@ -36,16 +36,17 @@ workspace list --lang go --tag deploy --format path
 workspace list --affected --base main --format json
 ```
 
-| Flag            | Env              | Description                                                          |
-| --------------- | ---------------- | -------------------------------------------------------------------- |
-| `--modified`    |                  | Only directly modified projects (requires `--base`)                  |
-| `--affected`    |                  | Modified and transitively dependent projects (requires `--base`)     |
-| `--base`        | `WORKSPACE_BASE` | Git base ref                                                         |
-| `--head`        | `WORKSPACE_HEAD` | Git head ref (defaults to working tree)                              |
-| `--lang`        |                  | Filter by language (repeatable)                                      |
-| `--tag`         |                  | Filter by tag from `workspace.toml` (repeatable)                     |
-| `--format`      |                  | Output format: `name` (default), `path`, or `json`                   |
-| `-q`, `--quiet` |                  | Suppress output; exit 0 if at least one project matches, 1 otherwise |
+| Flag              | Env              | Description                                                          |
+| ----------------- | ---------------- | -------------------------------------------------------------------- |
+| `--modified`      |                  | Only directly modified projects (requires `--base`)                  |
+| `--affected`      |                  | Modified and transitively dependent projects (requires `--base`)     |
+| `--base`          | `WORKSPACE_BASE` | Git base ref                                                         |
+| `--head`          | `WORKSPACE_HEAD` | Git head ref (defaults to working tree)                              |
+| `-p`, `--project` |                  | Explicit project name (repeatable)                                   |
+| `--lang`          |                  | Filter by language (repeatable)                                      |
+| `--tag`           |                  | Filter by tag from `workspace.toml` (repeatable)                     |
+| `--format`        |                  | Output format: `name` (default), `path`, or `json`                   |
+| `-q`, `--quiet`   |                  | Suppress output; exit 0 if at least one project matches, 1 otherwise |
 
 ## `workspace run`
 

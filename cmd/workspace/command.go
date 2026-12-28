@@ -161,6 +161,7 @@ func filterFlags() []cli.Flag {
 	return append([]cli.Flag{
 		&cli.BoolFlag{Name: "modified", Usage: "only directly modified projects (requires --base)"},
 		&cli.BoolFlag{Name: "affected", Usage: "modified and transitively dependent projects (requires --base)"},
+		&cli.StringSliceFlag{Name: "project", Aliases: []string{"p"}, Usage: "explicit project name (repeatable)"},
 		&cli.StringSliceFlag{Name: "lang", Usage: "filter by language (repeatable)"},
 		&cli.StringSliceFlag{Name: "tag", Usage: "filter by tag from workspace.toml (repeatable)"},
 	}, refFlags()...)

@@ -115,14 +115,17 @@ func TestExecuteList(t *testing.T) {
 	// Quiet mode: 0 when matching, 1 when empty, no stdout.
 	out.Reset()
 	errb.Reset()
-	if code := execute(t.Context(), []string{"list", "-q", "--affected", "--base", "main", "--lang", "go"}, root, &out, &errb); code != 0 {
-		t.Fatalf("list -q matching exit = %d, want 0", code)
+	if code := execute(t.Context(), []string{"list", "-q", "--affected", "--base", "main", "-p", "api"}, root, &out, &errb); code != 0 {
+		t.Fatalf("list -q -p api exit = %d, want 0", code)
 	}
 	if out.Len() != 0 {
 		t.Fatalf("list -q wrote stdout: %q", out.String())
 	}
-	if code := execute(t.Context(), []string{"list", "-q", "--affected", "--base", "main", "--lang", "js"}, root, &out, &errb); code != 1 {
-		t.Fatalf("list -q empty exit = %d, want 1", code)
+	if code := execute(t.Context(), []string{"list", "-q", "--affected", "--base", "main", "-p", "web"}, root, &out, &errb); code != 1 {
+		t.Fatalf("list -q -p web exit = %d, want 1", code)
+	}
+	if code := execute(t.Context(), []string{"list", "-q", "--affected", "--base", "main", "-p", "missing"}, root, &out, &errb); code != 2 {
+		t.Fatalf("list -q -p missing exit = %d, want 2", code)
 	}
 }
 

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 
@@ -46,10 +47,14 @@ func listCommand(root string) *cli.Command {
 				Scope:     scope,
 				Base:      base,
 				Head:      cmd.String("head"),
+				Only:      cmd.StringSlice("project"),
 				Languages: langs,
 				Tags:      cmd.StringSlice("tag"),
 			})
 			if err != nil {
+				if errors.Is(err, project.ErrUnknownProject) {
+					return usageErr(fmt.Errorf("list: %w", err))
+				}
 				return &exitError{code: 1, err: fmt.Errorf("list: %w", err)}
 			}
 

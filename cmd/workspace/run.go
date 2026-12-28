@@ -13,7 +13,6 @@ import (
 
 func runCommand(root string) *cli.Command {
 	flags := append(filterFlags(),
-		&cli.StringSliceFlag{Name: "project", Aliases: []string{"p"}, Usage: "explicit project name (repeatable)"},
 		&cli.IntFlag{Name: "parallel", Aliases: []string{"j"}, Value: 1, Usage: "max projects to run concurrently per dependency wave"},
 		&cli.BoolFlag{Name: "keep-going", Usage: "continue after failures"},
 	)
