@@ -101,12 +101,12 @@ jobs:
 
 ## Commands
 
-| Command           | Description                                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| `workspace init`  | Create a starter `workspace.toml` at the repository root                                                      |
-| `workspace graph` | Print the project dependency tree (`--base`, `--head`, `--format`)                                            |
-| `workspace list`  | List projects as names, paths, or JSON (`-m`, `-a`, `--lang`, `--tag`, `--format`, `-q`)                      |
-| `workspace run`   | Run a command across projects in dependency order (`-m`, `-a`, `-p`, `--lang`, `--tag`, `-j`, `--keep-going`) |
+| Command           | Description                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `workspace init`  | Create a starter `workspace.toml` at the repository root                                                                      |
+| `workspace graph` | Print the project dependency tree (`--base`, `--head`, `--format`)                                                            |
+| `workspace list`  | List projects as names, paths, or JSON (`--modified`, `--affected`, `--lang`, `--tag`, `--format`, `-q`)                      |
+| `workspace run`   | Run a command across projects in dependency order (`--modified`, `--affected`, `-p`, `--lang`, `--tag`, `-j`, `--keep-going`) |
 
 Run `workspace <command> -h` for help.
 
