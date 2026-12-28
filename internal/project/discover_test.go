@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/phcurado/workspace/internal/ecosystem"
 	"github.com/phcurado/workspace/internal/project"
 )
 
@@ -47,14 +48,14 @@ func TestDiscoverPolyglotZeroSetup(t *testing.T) {
 
 	cases := []struct {
 		name  string
-		langs []string
+		langs []ecosystem.Language
 		deps  []string
 	}{
-		{"api", []string{"go"}, []string{"core"}},
-		{"core", []string{"go"}, []string{}},
-		{"platform", []string{"go", "js"}, []string{"core", "ui"}},
-		{"ui", []string{"js"}, []string{}},
-		{"k3s", []string{}, []string{"platform"}},
+		{"api", []ecosystem.Language{ecosystem.LangGo}, []string{"core"}},
+		{"core", []ecosystem.Language{ecosystem.LangGo}, []string{}},
+		{"platform", []ecosystem.Language{ecosystem.LangGo, ecosystem.LangJS}, []string{"core", "ui"}},
+		{"ui", []ecosystem.Language{ecosystem.LangJS}, []string{}},
+		{"k3s", []ecosystem.Language{}, []string{"platform"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -136,10 +137,10 @@ func TestDiscoverExplicitRootProject(t *testing.T) {
 	for _, p := range projects {
 		byPath[p.Path] = p
 	}
-	if !reflect.DeepEqual(byPath["."].Languages, []string{"go"}) {
+	if !reflect.DeepEqual(byPath["."].Languages, []ecosystem.Language{ecosystem.LangGo}) {
 		t.Errorf("root languages = %v, want [go]", byPath["."].Languages)
 	}
-	if !reflect.DeepEqual(byPath["docs"].Languages, []string{"js"}) {
+	if !reflect.DeepEqual(byPath["docs"].Languages, []ecosystem.Language{ecosystem.LangJS}) {
 		t.Errorf("docs languages = %v, want [js]", byPath["docs"].Languages)
 	}
 }

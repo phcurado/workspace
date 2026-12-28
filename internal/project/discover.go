@@ -52,13 +52,13 @@ func (e *UnknownProjectError) Unwrap() error { return ErrUnknownProject }
 
 // Project represents a discovered unit in a monorepo.
 type Project struct {
-	Name      string   `json:"name"`
-	Path      string   `json:"path"`
-	AbsPath   string   `json:"-"`
-	Languages []string `json:"languages"`
-	Deps      []string `json:"deps"`
-	Tags      []string `json:"tags,omitempty"`
-	Watch     []string `json:"watch,omitempty"`
+	Name      string               `json:"name"`
+	Path      string               `json:"path"`
+	AbsPath   string               `json:"-"`
+	Languages []ecosystem.Language `json:"languages"`
+	Deps      []string             `json:"deps"`
+	Tags      []string             `json:"tags,omitempty"`
+	Watch     []string             `json:"watch,omitempty"`
 }
 
 var defaultSkipDirs = map[string]bool{
@@ -106,8 +106,8 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 	type candidate struct {
 		rel    string
 		absDir string
-		langs  []string
-		meta   map[string]ecosystem.Meta
+		langs  []ecosystem.Language
+		meta   map[ecosystem.Language]ecosystem.Meta
 		cfg    config.Project
 	}
 	var candidates []candidate
@@ -124,16 +124,16 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 			if len(rootCfg.Projects) == 0 || !glob.MatchAny(rootCfg.Projects, ".") {
 				return nil
 			}
-			meta := make(map[string]ecosystem.Meta)
-			var langs []string
+			meta := make(map[ecosystem.Language]ecosystem.Meta)
+			var langs []ecosystem.Language
 			for _, eco := range ecosystems {
 				m, ok, err := eco.Detect(absRoot)
 				if err != nil {
-					return fmt.Errorf(". (%s): %w", eco.Name, err)
+					return fmt.Errorf(". (%s): %w", eco.Language, err)
 				}
 				if ok {
-					langs = append(langs, eco.Name)
-					meta[eco.Name] = m
+					langs = append(langs, eco.Language)
+					meta[eco.Language] = m
 				}
 			}
 			candidates = append(candidates, candidate{
@@ -165,16 +165,16 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 			return err
 		}
 
-		meta := make(map[string]ecosystem.Meta)
-		var langs []string
+		meta := make(map[ecosystem.Language]ecosystem.Meta)
+		var langs []ecosystem.Language
 		for _, eco := range ecosystems {
 			m, ok, err := eco.Detect(path)
 			if err != nil {
-				return fmt.Errorf("%s (%s): %w", rel, eco.Name, err)
+				return fmt.Errorf("%s (%s): %w", rel, eco.Language, err)
 			}
 			if ok {
-				langs = append(langs, eco.Name)
-				meta[eco.Name] = m
+				langs = append(langs, eco.Language)
+				meta[eco.Language] = m
 			}
 		}
 
@@ -209,7 +209,7 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 
 	type rawProject struct {
 		project Project
-		meta    map[string]ecosystem.Meta
+		meta    map[ecosystem.Language]ecosystem.Meta
 		cfg     config.Project
 	}
 	var raw []rawProject
@@ -256,16 +256,16 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 	}
 	repo := ecosystem.NewRepo(absRoot, targets)
 
-	ecoByName := make(map[string]ecosystem.Ecosystem, len(ecosystems))
+	ecoByLang := make(map[ecosystem.Language]ecosystem.Ecosystem, len(ecosystems))
 	for _, eco := range ecosystems {
-		ecoByName[eco.Name] = eco
+		ecoByLang[eco.Language] = eco
 	}
 
 	projects := make([]Project, len(raw))
 	for i, r := range raw {
 		depSet := make(map[string]bool)
 		for _, lang := range r.project.Languages {
-			inferred, err := ecoByName[lang].Dependencies(targets[i], repo)
+			inferred, err := ecoByLang[lang].Dependencies(targets[i], repo)
 			if err != nil {
 				return nil, fmt.Errorf("%s (%s): %w", r.project.Name, lang, err)
 			}
@@ -289,7 +289,7 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 		p := r.project
 		p.Deps = deps
 		if p.Languages == nil {
-			p.Languages = []string{}
+			p.Languages = []ecosystem.Language{}
 		}
 		projects[i] = p
 	}

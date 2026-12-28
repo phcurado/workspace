@@ -8,7 +8,8 @@ import (
 
 // Dart detects Dart/Flutter packages via pubspec.yaml and infers local path dependencies.
 var Dart = Ecosystem{
-	Name:         "dart",
+	Language:     LangDart,
+	Color:        ColorCyan,
 	Detect:       detectDart,
 	Dependencies: depsDart,
 }

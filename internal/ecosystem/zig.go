@@ -4,7 +4,8 @@ import "regexp"
 
 // Zig detects Zig packages via build.zig.zon and infers local .path dependencies.
 var Zig = pathManifest(
-	"zig",
+	LangZig,
+	ColorYellow,
 	"build.zig.zon",
 	"//",
 	regexp.MustCompile(`\.name\s*=\s*(?:\.|")([a-zA-Z0-9_-]+)`),

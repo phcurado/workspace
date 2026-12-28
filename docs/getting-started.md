@@ -41,10 +41,10 @@ workspace graph --base main
 ```
 
 ```text
-● web (js)
-└── ✚ ui (js)
-✔ api (go)
-└── ✔ core (go)
+● web       js  [deploy]
+└── ✚ ui    js
+✔ api       go
+└── ✔ core  go
 ```
 
 - `✚` modified directly (files inside the project or matching `watch` globs)

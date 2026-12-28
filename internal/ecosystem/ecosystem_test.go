@@ -21,22 +21,22 @@ func writeManifest(t *testing.T, root, rel, content string) {
 	}
 }
 
-func TestValidateLanguageValid(t *testing.T) {
+func TestParseLanguageValid(t *testing.T) {
 	for _, eco := range ecosystem.Default() {
-		t.Run(eco.Name, func(t *testing.T) {
-			got, err := ecosystem.ValidateLanguage(eco.Name)
+		t.Run(string(eco.Language), func(t *testing.T) {
+			got, err := ecosystem.ParseLanguage(string(eco.Language))
 			if err != nil {
-				t.Fatalf("ValidateLanguage(%q): %v", eco.Name, err)
+				t.Fatalf("ParseLanguage(%q): %v", eco.Language, err)
 			}
-			if got != eco.Name {
-				t.Errorf("got %q, want %q", got, eco.Name)
+			if got != eco.Language {
+				t.Errorf("got %q, want %q", got, eco.Language)
 			}
 		})
 	}
 }
 
-func TestValidateLanguageInvalid(t *testing.T) {
-	_, err := ecosystem.ValidateLanguage("cobol")
+func TestParseLanguageInvalid(t *testing.T) {
+	_, err := ecosystem.ParseLanguage("cobol")
 	if !errors.Is(err, ecosystem.ErrUnknownLanguage) {
 		t.Fatalf("expected ErrUnknownLanguage, got %v", err)
 	}
@@ -127,7 +127,7 @@ func TestAllEcosystemsDetectAndInferDeps(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		t.Run(tc.eco.Name, func(t *testing.T) {
+		t.Run(string(tc.eco.Language), func(t *testing.T) {
 			writeManifest(t, root, tc.libFile, tc.libContent)
 			writeManifest(t, root, tc.appFile, tc.appContent)
 
@@ -144,8 +144,8 @@ func TestAllEcosystemsDetectAndInferDeps(t *testing.T) {
 			}
 
 			targets := []ecosystem.Target{
-				{Name: "lib", Dir: libDir, Meta: map[string]ecosystem.Meta{tc.eco.Name: libMeta}},
-				{Name: "app", Dir: appDir, Meta: map[string]ecosystem.Meta{tc.eco.Name: appMeta}},
+				{Name: "lib", Dir: libDir, Meta: map[ecosystem.Language]ecosystem.Meta{tc.eco.Language: libMeta}},
+				{Name: "app", Dir: appDir, Meta: map[ecosystem.Language]ecosystem.Meta{tc.eco.Language: appMeta}},
 			}
 			repo := ecosystem.NewRepo(root, targets)
 			deps, err := tc.eco.Dependencies(targets[1], repo)
@@ -195,7 +195,7 @@ func TestCommentedDepsIgnored(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		t.Run(tc.eco.Name, func(t *testing.T) {
+		t.Run(string(tc.eco.Language), func(t *testing.T) {
 			writeManifest(t, root, tc.libFile, "name: lib\n")
 			writeManifest(t, root, tc.appFile, tc.appContent)
 			libDir := filepath.Dir(filepath.Join(root, filepath.FromSlash(tc.libFile)))

@@ -4,7 +4,8 @@ import "regexp"
 
 // Elixir detects Mix projects via mix.exs and infers local path dependencies.
 var Elixir = pathManifest(
-	"elixir",
+	LangElixir,
+	ColorMagenta,
 	"mix.exs",
 	"#",
 	regexp.MustCompile(`\bapp:\s*:([a-zA-Z0-9_]+)`),

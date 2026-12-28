@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/phcurado/workspace/internal/ecosystem"
 	"github.com/phcurado/workspace/internal/graph"
 )
 
@@ -23,7 +24,7 @@ type FilterOptions struct {
 	Base      string
 	Head      string
 	Only      []string
-	Languages []string
+	Languages []ecosystem.Language
 	Tags      []string
 }
 

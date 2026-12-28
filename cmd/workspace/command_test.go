@@ -75,7 +75,13 @@ func TestExecuteGraph(t *testing.T) {
 	if code := execute(t.Context(), []string{"graph", "--base", "main"}, root, &out, &errb); code != 0 {
 		t.Fatalf("graph exit %d: %s", code, errb.String())
 	}
-	want := "● api (go)\n└── ✚ core (go)\n✔ web (js)\n└── ✔ ui (js)\n"
+	want := strings.Join([]string{
+		"● api       go  [deploy]",
+		"└── ✚ core  go",
+		"✔ web       js  [deploy]",
+		"└── ✔ ui    js",
+		"",
+	}, "\n")
 	if out.String() != want {
 		t.Fatalf("graph:\n%s\nwant:\n%s", out.String(), want)
 	}

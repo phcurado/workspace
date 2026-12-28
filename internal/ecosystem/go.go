@@ -9,7 +9,8 @@ import (
 // Go detects Go modules via go.mod and infers in-repo dependencies from local
 // replace directives and require entries matching another module in the repo.
 var Go = Ecosystem{
-	Name:         "go",
+	Language:     LangGo,
+	Color:        ColorCyan,
 	Detect:       detectGo,
 	Dependencies: depsGo,
 }
@@ -49,7 +50,7 @@ func depsGo(p Target, repo Repo) ([]string, error) {
 			deps.addPath(p.Dir, np, repo)
 		}
 	}
-	goIDs := repo.ByID["go"]
+	goIDs := repo.ByID[LangGo]
 	for _, req := range mf.Require {
 		deps.add(goIDs[req.Mod.Path])
 	}

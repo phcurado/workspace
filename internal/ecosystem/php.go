@@ -7,7 +7,8 @@ import (
 
 // PHP detects Composer projects via composer.json and infers local path repositories.
 var PHP = Ecosystem{
-	Name:         "php",
+	Language:     LangPHP,
+	Color:        ColorMagenta,
 	Detect:       detectPHP,
 	Dependencies: depsPHP,
 }

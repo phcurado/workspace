@@ -9,7 +9,8 @@ import (
 // JS detects JavaScript/TypeScript projects via package.json and infers
 // workspace:, file:, link:, and portal: dependencies.
 var JS = Ecosystem{
-	Name:         "js",
+	Language:     LangJS,
+	Color:        ColorYellow,
 	Detect:       detectJS,
 	Dependencies: depsJS,
 }
@@ -44,7 +45,7 @@ func depsJS(p Target, repo Repo) ([]string, error) {
 		return nil, err
 	}
 
-	jsIDs := repo.ByID["js"]
+	jsIDs := repo.ByID[LangJS]
 	byProjectName := make(map[string]string, len(repo.Projects))
 	for _, t := range repo.Projects {
 		byProjectName[t.Name] = t.Name

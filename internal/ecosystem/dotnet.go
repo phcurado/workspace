@@ -10,7 +10,8 @@ import (
 // DotNet detects .NET (C#/F#) projects via *.csproj / *.fsproj and infers
 // dependencies from <ProjectReference Include="..." /> elements.
 var DotNet = Ecosystem{
-	Name:         "dotnet",
+	Language:     LangDotNet,
+	Color:        ColorBlue,
 	Detect:       detectDotNet,
 	Dependencies: depsDotNet,
 }

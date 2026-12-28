@@ -14,6 +14,37 @@ import (
 	"strings"
 )
 
+// Language identifies a language ecosystem.
+type Language string
+
+// Built-in language identifiers.
+const (
+	LangGo     Language = "go"
+	LangJS     Language = "js"
+	LangRust   Language = "rust"
+	LangPython Language = "python"
+	LangElixir Language = "elixir"
+	LangRuby   Language = "ruby"
+	LangPHP    Language = "php"
+	LangDart   Language = "dart"
+	LangDotNet Language = "dotnet"
+	LangZig    Language = "zig"
+)
+
+// Color names a semantic terminal color for rendering a language.
+type Color string
+
+// Semantic terminal colors.
+const (
+	ColorDefault Color = ""
+	ColorCyan    Color = "cyan"
+	ColorYellow  Color = "yellow"
+	ColorRed     Color = "red"
+	ColorBlue    Color = "blue"
+	ColorMagenta Color = "magenta"
+	ColorGreen   Color = "green"
+)
+
 // ErrUnknownLanguage is returned when validating an unrecognized language name.
 var ErrUnknownLanguage = errors.New("unknown language")
 
@@ -27,7 +58,7 @@ type Target struct {
 	Name   string
 	Dir    string
 	RelDir string
-	Meta   map[string]Meta
+	Meta   map[Language]Meta
 }
 
 // Repo provides indexed lookups over all discovered projects in the repository.
@@ -35,7 +66,7 @@ type Repo struct {
 	Root     string
 	Projects []Target
 	ByDir    map[string]string
-	ByID     map[string]map[string]string
+	ByID     map[Language]map[string]string
 }
 
 // NewRepo indexes a slice of targets for fast dependency lookup.
@@ -44,7 +75,7 @@ func NewRepo(root string, targets []Target) Repo {
 		Root:     filepath.Clean(root),
 		Projects: targets,
 		ByDir:    make(map[string]string, len(targets)),
-		ByID:     make(map[string]map[string]string),
+		ByID:     make(map[Language]map[string]string),
 	}
 	for _, t := range targets {
 		r.ByDir[filepath.Clean(t.Dir)] = t.Name
@@ -61,11 +92,27 @@ func NewRepo(root string, targets []Target) Repo {
 	return r
 }
 
-// Ecosystem detects projects of a language and infers their in-repo dependencies.
+// Ecosystem detects projects of a language, infers their in-repo dependencies,
+// and owns its display metadata (Color, optional Icon).
 type Ecosystem struct {
-	Name         string
+	Language     Language
+	Color        Color
+	Icon         string
 	Detect       func(dir string) (Meta, bool, error)
 	Dependencies func(p Target, repo Repo) ([]string, error)
+}
+
+var byLanguage = map[Language]Ecosystem{
+	LangGo:     Go,
+	LangJS:     JS,
+	LangRust:   Rust,
+	LangPython: Python,
+	LangElixir: Elixir,
+	LangRuby:   Ruby,
+	LangPHP:    PHP,
+	LangDart:   Dart,
+	LangDotNet: DotNet,
+	LangZig:    Zig,
 }
 
 // Default returns the built-in language ecosystems in deterministic order.
@@ -73,29 +120,25 @@ func Default() []Ecosystem {
 	return []Ecosystem{Go, JS, Rust, Python, Elixir, Ruby, PHP, Dart, DotNet, Zig}
 }
 
-// Lookup returns the built-in Ecosystem matching name (case-insensitive).
-func Lookup(name string) (Ecosystem, bool) {
-	norm := strings.ToLower(strings.TrimSpace(name))
-	for _, eco := range Default() {
-		if eco.Name == norm {
-			return eco, true
-		}
-	}
-	return Ecosystem{}, false
+// Lookup returns the built-in Ecosystem for lang.
+func Lookup(lang Language) (Ecosystem, bool) {
+	eco, ok := byLanguage[Language(strings.ToLower(strings.TrimSpace(string(lang))))]
+	return eco, ok
 }
 
-// ValidateLanguage checks that raw matches a built-in ecosystem and returns its canonical name.
-func ValidateLanguage(raw string) (string, error) {
-	eco, ok := Lookup(raw)
+// ParseLanguage validates raw against built-in ecosystems and returns its typed Language.
+func ParseLanguage(raw string) (Language, error) {
+	eco, ok := Lookup(Language(raw))
 	if !ok {
 		return "", fmt.Errorf("%w: %q", ErrUnknownLanguage, raw)
 	}
-	return eco.Name, nil
+	return eco.Language, nil
 }
 
-func pathManifest(name, filename, commentPrefix string, idRe, pathRe *regexp.Regexp) Ecosystem {
+func pathManifest(lang Language, color Color, filename, commentPrefix string, idRe, pathRe *regexp.Regexp) Ecosystem {
 	return Ecosystem{
-		Name: name,
+		Language: lang,
+		Color:    color,
 		Detect: func(dir string) (Meta, bool, error) {
 			data, ok, err := readOptional(filepath.Join(dir, filename))
 			if err != nil || !ok {
@@ -127,8 +170,6 @@ func pathManifest(name, filename, commentPrefix string, idRe, pathRe *regexp.Reg
 	}
 }
 
-// stripLineComments removes comment text starting with prefix on each line
-// when not inside a quoted string, preventing commented-out deps from matching.
 func stripLineComments(data []byte, prefix string) []byte {
 	if prefix == "" {
 		return data
@@ -136,8 +177,7 @@ func stripLineComments(data []byte, prefix string) []byte {
 	var out bytes.Buffer
 	scanner := bufio.NewScanner(bytes.NewReader(data))
 	for scanner.Scan() {
-		line := scanner.Text()
-		out.WriteString(stripCommentFromLine(line, prefix))
+		out.WriteString(stripCommentFromLine(scanner.Text(), prefix))
 		out.WriteByte('\n')
 	}
 	return out.Bytes()

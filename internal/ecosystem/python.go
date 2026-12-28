@@ -11,7 +11,8 @@ import (
 // Python detects Python projects via pyproject.toml and infers uv, Poetry,
 // and PEP 621 file:// local dependencies.
 var Python = Ecosystem{
-	Name:         "python",
+	Language:     LangPython,
+	Color:        ColorBlue,
 	Detect:       detectPython,
 	Dependencies: depsPython,
 }
@@ -67,7 +68,7 @@ func depsPython(p Target, repo Repo) ([]string, error) {
 		return nil, err
 	}
 
-	pyIDs := repo.ByID["python"]
+	pyIDs := repo.ByID[LangPython]
 	deps := newDepSet(p.Name)
 
 	inspectUV := func(depKey string, item map[string]any) {

@@ -5,14 +5,15 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/phcurado/workspace/internal/ecosystem"
 	"github.com/phcurado/workspace/internal/project"
 )
 
 func TestFilterByLanguageAndTag(t *testing.T) {
 	projects := []project.Project{
-		{Name: "api", Path: "apps/api", Languages: []string{"go"}, Tags: []string{"deploy"}},
-		{Name: "web", Path: "apps/web", Languages: []string{"js"}, Tags: []string{"deploy"}},
-		{Name: "ui", Path: "packages/ui", Languages: []string{"js"}},
+		{Name: "api", Path: "apps/api", Languages: []ecosystem.Language{ecosystem.LangGo}, Tags: []string{"deploy"}},
+		{Name: "web", Path: "apps/web", Languages: []ecosystem.Language{ecosystem.LangJS}, Tags: []string{"deploy"}},
+		{Name: "ui", Path: "packages/ui", Languages: []ecosystem.Language{ecosystem.LangJS}},
 	}
 	g, err := project.BuildGraph(projects)
 	if err != nil {
@@ -21,7 +22,7 @@ func TestFilterByLanguageAndTag(t *testing.T) {
 
 	got, err := project.Filter(t.Context(), t.TempDir(), projects, g, project.FilterOptions{
 		Scope:     project.ScopeAll,
-		Languages: []string{"js"},
+		Languages: []ecosystem.Language{ecosystem.LangJS},
 		Tags:      []string{"deploy"},
 	})
 	if err != nil {

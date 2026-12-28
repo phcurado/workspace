@@ -9,7 +9,8 @@ import (
 // Rust detects Cargo crates via Cargo.toml (skipping virtual workspace manifests)
 // and infers local path and workspace dependencies.
 var Rust = Ecosystem{
-	Name:         "rust",
+	Language:     LangRust,
+	Color:        ColorRed,
 	Detect:       detectRust,
 	Dependencies: depsRust,
 }
@@ -57,7 +58,7 @@ func depsRust(p Target, repo Repo) ([]string, error) {
 	}
 
 	wsDeps := loadRootCargoWorkspaceDeps(repo.Root)
-	rustIDs := repo.ByID["rust"]
+	rustIDs := repo.ByID[LangRust]
 	deps := newDepSet(p.Name)
 
 	inspect := func(table map[string]any) {

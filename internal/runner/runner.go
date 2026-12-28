@@ -4,13 +4,15 @@ package runner
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
+
+	"github.com/phcurado/workspace/internal/render"
 )
 
 // Job represents one project invocation.
@@ -59,23 +61,27 @@ func Run(ctx context.Context, waves [][]Job, opts Options) Result {
 
 func runSerial(ctx context.Context, waves [][]Job, opts Options, stdout, stderr io.Writer) Result {
 	cmdStr := strings.Join(opts.Command, " ")
+	color := render.ShouldColor(stderr)
 	var res Result
 	for _, wave := range waves {
 		for _, job := range wave {
 			if ctx.Err() != nil {
 				return res
 			}
-			_, _ = fmt.Fprintf(stderr, "==> %s: %s\n", job.Project, cmdStr)
+			render.RunStart(stderr, color, job.Project, cmdStr)
+			start := time.Now()
 			cmd := buildCmd(ctx, job, opts)
 			cmd.Stdout = stdout
 			cmd.Stderr = stderr
 			if err := cmd.Run(); err != nil {
 				res.Failures++
-				_, _ = fmt.Fprintf(stderr, "==> %s: FAIL (%v)\n", job.Project, err)
+				render.RunFail(stderr, color, job.Project, err)
 				if !opts.KeepGoing {
 					return res
 				}
+				continue
 			}
+			render.RunOK(stderr, color, job.Project, time.Since(start))
 		}
 	}
 	return res
@@ -83,6 +89,7 @@ func runSerial(ctx context.Context, waves [][]Job, opts Options, stdout, stderr 
 
 func runParallel(ctx context.Context, waves [][]Job, opts Options, stdout, stderr io.Writer, parallel int) Result {
 	cmdStr := strings.Join(opts.Command, " ")
+	color := render.ShouldColor(stderr)
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -109,11 +116,12 @@ func runParallel(ctx context.Context, waves [][]Job, opts Options, stdout, stder
 					return
 				}
 				outMu.Lock()
-				_, _ = fmt.Fprintf(stderr, "==> %s: %s\n", j.Project, cmdStr)
+				render.RunStart(stderr, color, j.Project, cmdStr)
 				outMu.Unlock()
 
-				pwOut := newPrefixWriter(&outMu, stdout, "["+j.Project+"] ")
-				pwErr := newPrefixWriter(&outMu, stderr, "["+j.Project+"] ")
+				start := time.Now()
+				pwOut := newPrefixWriter(&outMu, stdout, render.RunPrefix(color, j.Project))
+				pwErr := newPrefixWriter(&outMu, stderr, render.RunPrefix(color, j.Project))
 				cmd := buildCmd(runCtx, j, opts)
 				cmd.Stdout = pwOut
 				cmd.Stderr = pwErr
@@ -124,13 +132,17 @@ func runParallel(ctx context.Context, waves [][]Job, opts Options, stdout, stder
 				if err != nil {
 					failures.Add(1)
 					outMu.Lock()
-					_, _ = fmt.Fprintf(stderr, "==> %s: FAIL (%v)\n", j.Project, err)
+					render.RunFail(stderr, color, j.Project, err)
 					outMu.Unlock()
 					if !opts.KeepGoing {
 						stop.Store(true)
 						cancel()
 					}
+					return
 				}
+				outMu.Lock()
+				render.RunOK(stderr, color, j.Project, time.Since(start))
+				outMu.Unlock()
 			}(job)
 		}
 		wg.Wait()

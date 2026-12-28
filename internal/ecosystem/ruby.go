@@ -4,7 +4,8 @@ import "regexp"
 
 // Ruby detects Bundler projects via Gemfile and infers local path dependencies.
 var Ruby = pathManifest(
-	"ruby",
+	LangRuby,
+	ColorRed,
 	"Gemfile",
 	"#",
 	nil,
