@@ -12,6 +12,7 @@ import (
 var DotNet = Ecosystem{
 	Language:     LangDotNet,
 	Color:        ColorBlue,
+	Icon:         "\U000f0aae",
 	Detect:       detectDotNet,
 	Dependencies: depsDotNet,
 }

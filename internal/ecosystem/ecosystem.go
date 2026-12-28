@@ -135,10 +135,11 @@ func ParseLanguage(raw string) (Language, error) {
 	return eco.Language, nil
 }
 
-func pathManifest(lang Language, color Color, filename, commentPrefix string, idRe, pathRe *regexp.Regexp) Ecosystem {
+func pathManifest(lang Language, color Color, icon, filename, commentPrefix string, idRe, pathRe *regexp.Regexp) Ecosystem {
 	return Ecosystem{
 		Language: lang,
 		Color:    color,
+		Icon:     icon,
 		Detect: func(dir string) (Meta, bool, error) {
 			data, ok, err := readOptional(filepath.Join(dir, filename))
 			if err != nil || !ok {

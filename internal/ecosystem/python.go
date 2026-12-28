@@ -13,6 +13,7 @@ import (
 var Python = Ecosystem{
 	Language:     LangPython,
 	Color:        ColorBlue,
+	Icon:         "\U000f0320",
 	Detect:       detectPython,
 	Dependencies: depsPython,
 }

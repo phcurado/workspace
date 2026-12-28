@@ -6,7 +6,6 @@ import (
 	"io"
 	"sort"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/phcurado/workspace/internal/ecosystem"
 	"github.com/phcurado/workspace/internal/graph"
@@ -25,17 +24,7 @@ type Node struct {
 type Options struct {
 	ShowStatus bool
 	Color      bool
-}
-
-type renderedRow struct {
-	prefix     string
-	glyph      string
-	glyphColor string
-	name       string
-	nameColor  string
-	langs      []ecosystem.Language
-	tags       []string
-	plainWidth int
+	Icons      bool
 }
 
 // Tree renders the dependency graph starting from roots (projects nothing depends on).
@@ -61,53 +50,14 @@ func Tree(w io.Writer, nodes []Node, opts Options) {
 	}
 	sort.Strings(roots)
 
-	var rows []renderedRow
 	seen := make(map[string]bool, len(nodes))
 	for i, r := range roots {
-		collectRows(byName, r, nil, i == len(roots)-1, true, seen, opts, &rows)
-	}
-
-	maxLeft := 0
-	for _, row := range rows {
-		if row.plainWidth > maxLeft {
-			maxLeft = row.plainWidth
-		}
-	}
-
-	for _, row := range rows {
-		var b strings.Builder
-		b.WriteString(paint(opts.Color, ansiDim, row.prefix))
-		if row.glyph != "" {
-			b.WriteString(paint(opts.Color, row.glyphColor, row.glyph))
-			b.WriteByte(' ')
-		}
-		b.WriteString(paint(opts.Color, row.nameColor, row.name))
-
-		hasMeta := len(row.langs) > 0 || len(row.tags) > 0
-		if hasMeta {
-			pad := maxLeft - row.plainWidth + 2
-			b.WriteString(strings.Repeat(" ", pad))
-			if len(row.langs) > 0 {
-				for i, lang := range row.langs {
-					if i > 0 {
-						b.WriteString(paint(opts.Color, ansiDim, ", "))
-					}
-					b.WriteString(formatLanguage(opts.Color, lang))
-				}
-			}
-			if len(row.tags) > 0 {
-				if len(row.langs) > 0 {
-					b.WriteString("  ")
-				}
-				tagStr := "[" + strings.Join(row.tags, ", ") + "]"
-				b.WriteString(paint(opts.Color, ansiDim, tagStr))
-			}
-		}
-		_, _ = fmt.Fprintln(w, b.String())
+		writeNode(w, byName, r, nil, i == len(roots)-1, true, seen, opts)
 	}
 }
 
-func collectRows(
+func writeNode(
+	w io.Writer,
 	byName map[string]Node,
 	name string,
 	ancestorContinues []bool,
@@ -115,7 +65,6 @@ func collectRows(
 	topLevel bool,
 	seen map[string]bool,
 	opts Options,
-	rows *[]renderedRow,
 ) {
 	n, ok := byName[name]
 	if !ok {
@@ -138,41 +87,62 @@ func collectRows(
 		}
 	}
 
-	var glyph, glyphColor, nameColor string
+	var b strings.Builder
+	b.WriteString(paint(opts.Color, ansiDim, prefix.String()))
+
+	var nameColor string
 	if opts.ShowStatus {
 		switch n.Status {
 		case graph.StatusModified:
-			glyph = "✚"
-			glyphColor = ansiBold + ansiYellow
+			b.WriteString(paint(opts.Color, ansiBold+ansiYellow, "✚"))
+			b.WriteByte(' ')
 			nameColor = ansiBold
 		case graph.StatusAffected:
-			glyph = "●"
-			glyphColor = ansiBold + ansiCyan
+			b.WriteString(paint(opts.Color, ansiBold+ansiCyan, "●"))
+			b.WriteByte(' ')
 			nameColor = ansiBold
 		default:
-			glyph = "✔"
-			glyphColor = ansiGreen
+			b.WriteString(paint(opts.Color, ansiGreen, "✔"))
+			b.WriteByte(' ')
 		}
 	} else if topLevel {
 		nameColor = ansiBold
 	}
 
-	prefixStr := prefix.String()
-	plainWidth := utf8.RuneCountInString(prefixStr) + utf8.RuneCountInString(n.Name)
-	if glyph != "" {
-		plainWidth += utf8.RuneCountInString(glyph) + 1
+	if len(n.Languages) > 0 {
+		if opts.Icons {
+			wroteIcon := false
+			for _, lang := range n.Languages {
+				if icon := formatIcon(opts.Color, lang); icon != "" {
+					if wroteIcon {
+						b.WriteByte(' ')
+					}
+					b.WriteString(icon)
+					wroteIcon = true
+				}
+			}
+			if wroteIcon {
+				b.WriteByte(' ')
+			}
+		} else {
+			b.WriteString(paint(opts.Color, ansiDim, "("))
+			for i, lang := range n.Languages {
+				if i > 0 {
+					b.WriteString(paint(opts.Color, ansiDim, ","))
+				}
+				b.WriteString(formatLanguage(opts.Color, lang))
+			}
+			b.WriteString(paint(opts.Color, ansiDim, ")"))
+			b.WriteByte(' ')
+		}
 	}
 
-	*rows = append(*rows, renderedRow{
-		prefix:     prefixStr,
-		glyph:      glyph,
-		glyphColor: glyphColor,
-		name:       n.Name,
-		nameColor:  nameColor,
-		langs:      n.Languages,
-		tags:       n.Tags,
-		plainWidth: plainWidth,
-	})
+	b.WriteString(paint(opts.Color, nameColor, n.Name))
+	if len(n.Tags) > 0 {
+		b.WriteString("  ")
+		b.WriteString(paint(opts.Color, ansiDim, "["+strings.Join(n.Tags, ", ")+"]"))
+	}
+	_, _ = fmt.Fprintln(w, b.String())
 
 	if seen[name] {
 		return
@@ -189,6 +159,6 @@ func collectRows(
 		} else {
 			next = append(append([]bool(nil), ancestorContinues...), !isLastSibling)
 		}
-		collectRows(byName, depName, next, childIsLast, false, seen, opts, rows)
+		writeNode(w, byName, depName, next, childIsLast, false, seen, opts)
 	}
 }

@@ -6,6 +6,7 @@ import "regexp"
 var Ruby = pathManifest(
 	LangRuby,
 	ColorRed,
+	"\U000f0d2d",
 	"Gemfile",
 	"#",
 	nil,

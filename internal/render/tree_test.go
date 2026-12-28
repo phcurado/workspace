@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/phcurado/workspace/internal/ecosystem"
 	"github.com/phcurado/workspace/internal/graph"
@@ -16,15 +17,17 @@ func TestTree(t *testing.T) {
 		{Name: "ui", Languages: []ecosystem.Language{ecosystem.LangJS}, Status: graph.StatusModified},
 		{Name: "api", Languages: []ecosystem.Language{ecosystem.LangGo}, Deps: []string{"core"}, Status: graph.StatusClean},
 		{Name: "core", Languages: []ecosystem.Language{ecosystem.LangGo}, Status: graph.StatusClean},
+		{Name: "desktop", Languages: []ecosystem.Language{ecosystem.LangRust}, Status: graph.StatusClean},
 	}
 	var buf bytes.Buffer
 	render.Tree(&buf, nodes, render.Options{ShowStatus: true})
 
 	want := strings.Join([]string{
-		"✔ api       go",
-		"└── ✔ core  go",
-		"● web       js  [deploy]",
-		"└── ✚ ui    js",
+		"✔ (go) api",
+		"└── ✔ (go) core",
+		"✔ (rust) desktop",
+		"● (js) web  [deploy]",
+		"└── ✚ (js) ui",
 		"",
 	}, "\n")
 	if buf.String() != want {
@@ -45,5 +48,35 @@ func TestTreeColor(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "docs") || !strings.Contains(buf.String(), "workspace") {
 		t.Fatalf("missing project names in output: %q", buf.String())
+	}
+}
+
+func TestTreeIcons(t *testing.T) {
+	nodes := []render.Node{
+		{Name: "desktop", Languages: []ecosystem.Language{ecosystem.LangRust}, Deps: []string{"theme"}},
+		{Name: "theme", Languages: []ecosystem.Language{ecosystem.LangGo}},
+	}
+	var buf bytes.Buffer
+	render.Tree(&buf, nodes, render.Options{Icons: true})
+
+	want := ecosystem.Rust.Icon + " desktop\n└── " + ecosystem.Go.Icon + " theme\n"
+	if buf.String() != want {
+		t.Fatalf("Tree icons output:\n%q\nwant:\n%q", buf.String(), want)
+	}
+}
+
+func TestRunOutput(t *testing.T) {
+	var buf bytes.Buffer
+	render.RunHeader(&buf, false, false, "desktop", ecosystem.LangRust, "mise run setup", true)
+	render.RunDone(&buf, false, 166*time.Millisecond)
+	render.RunHeader(&buf, false, false, "docs", ecosystem.LangJS, "mise run setup", false)
+	render.RunSummary(&buf, false, 2, []string{"docs"}, 1420*time.Millisecond)
+
+	out := buf.String()
+	if !strings.Contains(out, "desktop  $ mise run setup\n└─ Done in 166ms\n\ndocs  $ mise run setup\n") {
+		t.Errorf("unexpected pnpm-style run output:\n%s", out)
+	}
+	if !strings.Contains(out, "✗ 1/2 failed: docs  1.42s") {
+		t.Errorf("missing failure summary:\n%s", out)
 	}
 }

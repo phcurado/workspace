@@ -9,6 +9,7 @@ import (
 var PHP = Ecosystem{
 	Language:     LangPHP,
 	Color:        ColorMagenta,
+	Icon:         "\U000f031f",
 	Detect:       detectPHP,
 	Dependencies: depsPHP,
 }

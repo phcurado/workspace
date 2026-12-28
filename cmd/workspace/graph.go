@@ -16,6 +16,7 @@ import (
 func graphCommand(root string) *cli.Command {
 	flags := append(refFlags(),
 		&cli.StringFlag{Name: "format", Value: string(FormatTree), Usage: "output format: tree or json"},
+		iconsFlag(),
 	)
 	return &cli.Command{
 		Name:  string(CommandGraph),
@@ -90,6 +91,7 @@ func graphCommand(root string) *cli.Command {
 				render.Tree(stdout, nodes, render.Options{
 					ShowStatus: showStatus,
 					Color:      render.ShouldColor(stdout),
+					Icons:      cmd.Bool("icons"),
 				})
 			}
 			return nil

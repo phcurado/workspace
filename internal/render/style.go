@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/phcurado/workspace/internal/ecosystem"
 )
@@ -22,7 +24,7 @@ const (
 )
 
 var colorCodes = map[ecosystem.Color]string{
-	ecosystem.ColorDefault: ansiDim,
+	ecosystem.ColorDefault: ansiCyan,
 	ecosystem.ColorCyan:    ansiCyan,
 	ecosystem.ColorYellow:  ansiYellow,
 	ecosystem.ColorRed:     ansiRed,
@@ -37,53 +39,128 @@ func ShouldColor(w io.Writer) bool {
 	if _, noColor := os.LookupEnv("NO_COLOR"); noColor {
 		return false
 	}
-	if os.Getenv("TERM") == "dumb" {
+	switch os.Getenv("TERM") {
+	case "dumb", "linux":
 		return false
 	}
 	if os.Getenv("FORCE_COLOR") != "" || os.Getenv("CLICOLOR_FORCE") != "" {
 		return true
 	}
+	return IsInteractive(w)
+}
+
+// IsTTY reports whether w is an interactive terminal device.
+func IsTTY(w io.Writer) bool {
 	if f, ok := w.(*os.File); ok {
 		if info, err := f.Stat(); err == nil && (info.Mode()&os.ModeCharDevice) != 0 {
-			return true
-		}
-		if os.Getenv("GITHUB_ACTIONS") == "true" {
 			return true
 		}
 	}
 	return false
 }
 
-// RunStart writes the start banner for a delegated project command.
-func RunStart(w io.Writer, color bool, project, cmdStr string) {
-	_, _ = fmt.Fprintf(w, "%s %s %s\n",
-		paint(color, ansiBold+ansiCyan, "▸"),
-		paint(color, ansiBold, project),
-		paint(color, ansiDim, cmdStr),
+// IsInteractive reports whether w is a terminal or CI log stream where visual
+// output decoration (like left-rail prefixes) is appropriate.
+func IsInteractive(w io.Writer) bool {
+	return IsTTY(w) || os.Getenv("GITHUB_ACTIONS") == "true"
+}
+
+// RunHeader writes a pnpm-style project header for serial execution.
+func RunHeader(w io.Writer, color, icons bool, project string, lang ecosystem.Language, cmdStr string, first bool) {
+	if !first {
+		_, _ = fmt.Fprintln(w)
+	}
+	nameColor := ansiBold + ecosystemANSI(lang)
+	prefix := ""
+	if icons {
+		if icon := formatIcon(color, lang); icon != "" {
+			prefix = icon + " "
+		}
+	}
+	_, _ = fmt.Fprintf(w, "%s%s  %s\n",
+		prefix,
+		paint(color, nameColor, project),
+		paint(color, ansiDim, "$ "+cmdStr),
 	)
 }
 
-// RunOK writes the success line for a completed project command.
-func RunOK(w io.Writer, color bool, project string, d time.Duration) {
-	_, _ = fmt.Fprintf(w, "%s %s %s\n",
-		paint(color, ansiGreen, "✓"),
-		project,
-		paint(color, ansiDim, "("+d.Round(time.Millisecond).String()+")"),
+// RunRail returns the pnpm-style left rail ("│ ") for serial command output.
+func RunRail(color bool) string {
+	return paint(color, ansiDim, "│") + " "
+}
+
+// RunDone writes the pnpm-style completion footer for serial execution.
+func RunDone(w io.Writer, color bool, d time.Duration) {
+	_, _ = fmt.Fprintf(w, "%s %s\n",
+		paint(color, ansiDim, "└─"),
+		paint(color, ansiGreen, "Done in "+formatDuration(d)),
 	)
 }
 
-// RunFail writes the failure line for a failed project command.
-func RunFail(w io.Writer, color bool, project string, err error) {
+// RunFailed writes the pnpm-style failure footer for serial execution.
+func RunFailed(w io.Writer, color bool, d time.Duration, err error) {
 	_, _ = fmt.Fprintf(w, "%s %s %s\n",
-		paint(color, ansiBold+ansiRed, "✗"),
-		paint(color, ansiBold, project),
+		paint(color, ansiDim, "└─"),
+		paint(color, ansiBold+ansiRed, "Failed in "+formatDuration(d)),
 		paint(color, ansiRed, "("+err.Error()+")"),
 	)
 }
 
-// RunPrefix formats the line prefix used during parallel execution.
-func RunPrefix(color bool, project string) string {
-	return paint(color, ansiDim, "["+project+"]") + " "
+// RunGutter formats the aligned, colored left column prefix ("desktop │ ")
+// used during parallel execution when output lines interleave.
+func RunGutter(color bool, project string, lang ecosystem.Language, width int) string {
+	pad := max(width-utf8.RuneCountInString(project), 0)
+	nameColor := ansiBold + ecosystemANSI(lang)
+	return paint(color, nameColor, project) + strings.Repeat(" ", pad) + " " + paint(color, ansiDim, "│") + " "
+}
+
+// RunParallelStart writes the start line for a project in parallel mode.
+func RunParallelStart(w io.Writer, color bool, gutter, cmdStr string) {
+	_, _ = fmt.Fprintf(w, "%s%s\n", gutter, paint(color, ansiDim, "$ "+cmdStr))
+}
+
+// RunParallelDone writes the completion line for a project in parallel mode.
+func RunParallelDone(w io.Writer, color bool, gutter string, d time.Duration) {
+	_, _ = fmt.Fprintf(w, "%s%s\n", gutter, paint(color, ansiGreen, "Done in "+formatDuration(d)))
+}
+
+// RunParallelFailed writes the failure line for a project in parallel mode.
+func RunParallelFailed(w io.Writer, color bool, gutter string, d time.Duration, err error) {
+	_, _ = fmt.Fprintf(w, "%s%s %s\n",
+		gutter,
+		paint(color, ansiBold+ansiRed, "Failed in "+formatDuration(d)),
+		paint(color, ansiRed, "("+err.Error()+")"),
+	)
+}
+
+// RunSummary writes a final summary line after running across multiple projects.
+func RunSummary(w io.Writer, color bool, total int, failed []string, elapsed time.Duration) {
+	if total < 2 {
+		return
+	}
+	_, _ = fmt.Fprintln(w)
+	dur := paint(color, ansiDim, formatDuration(elapsed))
+	if len(failed) == 0 {
+		_, _ = fmt.Fprintf(w, "%s %s  %s\n",
+			paint(color, ansiBold+ansiGreen, "✓"),
+			paint(color, ansiBold, fmt.Sprintf("%d/%d passed", total, total)),
+			dur,
+		)
+		return
+	}
+	_, _ = fmt.Fprintf(w, "%s %s %s  %s\n",
+		paint(color, ansiBold+ansiRed, "✗"),
+		paint(color, ansiBold, fmt.Sprintf("%d/%d failed:", len(failed), total)),
+		paint(color, ansiRed, strings.Join(failed, ", ")),
+		dur,
+	)
+}
+
+func formatDuration(d time.Duration) string {
+	if d < time.Second {
+		return d.Round(time.Millisecond).String()
+	}
+	return d.Round(10 * time.Millisecond).String()
 }
 
 func paint(enabled bool, code, text string) string {
@@ -93,16 +170,33 @@ func paint(enabled bool, code, text string) string {
 	return code + text + ansiReset
 }
 
+func ecosystemANSI(lang ecosystem.Language) string {
+	if eco, ok := ecosystem.Lookup(lang); ok {
+		if c, ok := colorCodes[eco.Color]; ok {
+			return c
+		}
+	}
+	return ansiCyan
+}
+
 func formatLanguage(enabled bool, lang ecosystem.Language) string {
-	label := string(lang)
 	code := ansiDim
 	if eco, ok := ecosystem.Lookup(lang); ok {
-		if eco.Icon != "" {
-			label = eco.Icon + " " + label
-		}
 		if c, ok := colorCodes[eco.Color]; ok {
 			code = c
 		}
 	}
-	return paint(enabled, code, label)
+	return paint(enabled, code, string(lang))
+}
+
+func formatIcon(enabled bool, lang ecosystem.Language) string {
+	eco, ok := ecosystem.Lookup(lang)
+	if !ok || eco.Icon == "" {
+		return ""
+	}
+	code := ansiDim
+	if c, ok := colorCodes[eco.Color]; ok {
+		code = c
+	}
+	return paint(enabled, code, eco.Icon)
 }

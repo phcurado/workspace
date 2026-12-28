@@ -7,6 +7,7 @@ import (
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/phcurado/workspace/internal/ecosystem"
 	"github.com/phcurado/workspace/internal/project"
 	"github.com/phcurado/workspace/internal/runner"
 )
@@ -15,6 +16,7 @@ func runCommand(root string) *cli.Command {
 	flags := append(filterFlags(),
 		&cli.IntFlag{Name: "parallel", Aliases: []string{"j"}, Value: 1, Usage: "max projects to run concurrently per dependency wave"},
 		&cli.BoolFlag{Name: "keep-going", Usage: "continue after failures"},
+		iconsFlag(),
 	)
 	return &cli.Command{
 		Name:      string(CommandRun),
@@ -75,10 +77,15 @@ func runCommand(root string) *cli.Command {
 				jobs := make([]runner.Job, len(wave))
 				for j, name := range wave {
 					p := byName[name]
+					var lang ecosystem.Language
+					if len(p.Languages) > 0 {
+						lang = p.Languages[0]
+					}
 					jobs[j] = runner.Job{
-						Project: p.Name,
-						RelPath: p.Path,
-						Dir:     p.AbsPath,
+						Project:  p.Name,
+						RelPath:  p.Path,
+						Dir:      p.AbsPath,
+						Language: lang,
 					}
 				}
 				jobWaves[i] = jobs
@@ -91,6 +98,7 @@ func runCommand(root string) *cli.Command {
 				Stderr:    stderr,
 				Parallel:  parallel,
 				KeepGoing: cmd.Bool("keep-going"),
+				Icons:     cmd.Bool("icons"),
 			})
 			if res.Failures > 0 {
 				return &exitError{code: min(res.Failures, 125)}

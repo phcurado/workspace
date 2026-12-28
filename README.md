@@ -48,10 +48,10 @@ workspace graph --base main
 ```
 
 ```text
-● web       js  [deploy]
-└── ✚ ui    js
-✔ api       go
-└── ✔ core  go
+● (js) web  [deploy]
+└── ✚ (js) ui
+✔ (go) api
+└── ✔ (go) core
 ```
 
 - `✚` modified directly

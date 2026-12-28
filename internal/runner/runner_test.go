@@ -48,7 +48,7 @@ func TestRunParallelAndKeepGoing(t *testing.T) {
 	if res.Failures != 1 {
 		t.Fatalf("failures = %d, want 1", res.Failures)
 	}
-	if !strings.Contains(out.String(), "[ok] done") {
-		t.Fatalf("expected prefixed output, got %q", out.String())
+	if !strings.Contains(out.String(), "ok   │ done") {
+		t.Fatalf("expected aligned gutter output, got %q", out.String())
 	}
 }

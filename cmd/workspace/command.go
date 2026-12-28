@@ -157,6 +157,13 @@ func refFlags() []cli.Flag {
 	}
 }
 
+func iconsFlag() cli.Flag {
+	return &cli.BoolFlag{
+		Name:  "icons",
+		Usage: "show Nerd Font language icons",
+	}
+}
+
 func filterFlags() []cli.Flag {
 	return append([]cli.Flag{
 		&cli.BoolFlag{Name: "modified", Usage: "only directly modified projects (requires --base)"},

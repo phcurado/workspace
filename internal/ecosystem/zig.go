@@ -6,6 +6,7 @@ import "regexp"
 var Zig = pathManifest(
 	LangZig,
 	ColorYellow,
+	"\ue6a9",
 	"build.zig.zon",
 	"//",
 	regexp.MustCompile(`\.name\s*=\s*(?:\.|")([a-zA-Z0-9_-]+)`),

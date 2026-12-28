@@ -11,6 +11,7 @@ import (
 var Go = Ecosystem{
 	Language:     LangGo,
 	Color:        ColorCyan,
+	Icon:         "\U000f07d3",
 	Detect:       detectGo,
 	Dependencies: depsGo,
 }

@@ -41,15 +41,18 @@ workspace graph --base main
 ```
 
 ```text
-● web       js  [deploy]
-└── ✚ ui    js
-✔ api       go
-└── ✔ core  go
+● (js) web  [deploy]
+└── ✚ (js) ui
+✔ (go) api
+└── ✔ (go) core
 ```
 
 - `✚` modified directly (files inside the project or matching `watch` globs)
 - `●` affected through a dependency
 - `✔` clean
+
+Pass `--icons` to show Nerd Font language icons instead of `(go)`, `(js)`, etc.
+Set `NO_COLOR=1` to disable colors.
 
 When `--head` is omitted, `workspace` compares the merge-base of `--base` and
 `HEAD` against the current working tree, including untracked files.

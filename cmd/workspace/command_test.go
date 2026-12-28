@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/phcurado/workspace/internal/ecosystem"
 )
 
 func setupMonorepo(t *testing.T) string {
@@ -76,14 +78,30 @@ func TestExecuteGraph(t *testing.T) {
 		t.Fatalf("graph exit %d: %s", code, errb.String())
 	}
 	want := strings.Join([]string{
-		"● api       go  [deploy]",
-		"└── ✚ core  go",
-		"✔ web       js  [deploy]",
-		"└── ✔ ui    js",
+		"● (go) api  [deploy]",
+		"└── ✚ (go) core",
+		"✔ (js) web  [deploy]",
+		"└── ✔ (js) ui",
 		"",
 	}, "\n")
 	if out.String() != want {
 		t.Fatalf("graph:\n%s\nwant:\n%s", out.String(), want)
+	}
+
+	out.Reset()
+	errb.Reset()
+	if code := execute(t.Context(), []string{"graph", "--icons"}, root, &out, &errb); code != 0 {
+		t.Fatalf("graph --icons exit %d: %s", code, errb.String())
+	}
+	wantIcons := strings.Join([]string{
+		ecosystem.Go.Icon + " api  [deploy]",
+		"└── " + ecosystem.Go.Icon + " core",
+		ecosystem.JS.Icon + " web  [deploy]",
+		"└── " + ecosystem.JS.Icon + " ui",
+		"",
+	}, "\n")
+	if out.String() != wantIcons {
+		t.Fatalf("graph --icons:\n%q\nwant:\n%q", out.String(), wantIcons)
 	}
 }
 

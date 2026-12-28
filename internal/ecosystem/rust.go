@@ -11,6 +11,7 @@ import (
 var Rust = Ecosystem{
 	Language:     LangRust,
 	Color:        ColorRed,
+	Icon:         "\U000f1617",
 	Detect:       detectRust,
 	Dependencies: depsRust,
 }

@@ -24,6 +24,9 @@ workspace graph --base origin/main --head HEAD --format json
 | `--base`   | `WORKSPACE_BASE` | Git base ref. Enables change status annotations (`✚`, `●`, `✔`) |
 | `--head`   | `WORKSPACE_HEAD` | Git head ref. Defaults to the working tree when omitted         |
 | `--format` |                  | Output format: `tree` (default) or `json`                       |
+| `--icons`  |                  | Show Nerd Font language icons instead of `(lang)` labels        |
+
+Set `NO_COLOR=1` to disable ANSI colors.
 
 ## `workspace list`
 
@@ -70,6 +73,7 @@ workspace run --affected --base main -j 4 --keep-going -- mise run test
 | `--tag`            |                  | Filter by tag from `workspace.toml` (repeatable)                 |
 | `-j`, `--parallel` |                  | Max concurrent projects per dependency wave (default `1`)        |
 | `--keep-going`     |                  | Continue running remaining projects after failures               |
+| `--icons`          |                  | Show Nerd Font language icons in project headers                 |
 
 Each delegated process receives:
 

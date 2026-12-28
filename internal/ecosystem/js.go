@@ -11,6 +11,7 @@ import (
 var JS = Ecosystem{
 	Language:     LangJS,
 	Color:        ColorYellow,
+	Icon:         "\U000f031e",
 	Detect:       detectJS,
 	Dependencies: depsJS,
 }

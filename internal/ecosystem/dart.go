@@ -10,6 +10,7 @@ import (
 var Dart = Ecosystem{
 	Language:     LangDart,
 	Color:        ColorCyan,
+	Icon:         "\ue798",
 	Detect:       detectDart,
 	Dependencies: depsDart,
 }
