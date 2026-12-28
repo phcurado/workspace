@@ -82,6 +82,7 @@ var defaultSkipDirs = map[string]bool{
 	".svelte-kit":       true,
 	".turbo":            true,
 	".cache":            true,
+	".terraform":        true,
 	".terragrunt-cache": true,
 }
 

@@ -152,6 +152,20 @@ func TestAllEcosystemsDetectAndInferDeps(t *testing.T) {
 			appFile:    "gleam/app/gleam.toml",
 			appContent: "name = \"app\"\n\n[dependencies]\ncore = { path = \"../lib\" }\n",
 		},
+		{
+			eco:        ecosystem.Terraform,
+			libFile:    "tf/lib/main.tofu",
+			libContent: "variable \"name\" {}\n",
+			appFile:    "tf/app/main.tf",
+			appContent: "module \"vpc\" {\n  source = \"../lib\"\n}\n",
+		},
+		{
+			eco:        ecosystem.Terragrunt,
+			libFile:    "tg/lib/terragrunt.hcl",
+			libContent: "inputs = {}\n",
+			appFile:    "tg/app/terragrunt.hcl",
+			appContent: "dependency \"vpc\" {\n  config_path = \"../lib\"\n}\n",
+		},
 	}
 
 	for _, tc := range cases {
@@ -232,6 +246,18 @@ func TestCommentedDepsIgnored(t *testing.T) {
 			appFile:    "gr/app/build.gradle.kts",
 			appContent: "dependencies {\n  // implementation(project(\":gr:lib\"))\n}\n",
 		},
+		{
+			eco:        ecosystem.Terraform,
+			libFile:    "tfc/lib/main.tf",
+			appFile:    "tfc/app/main.tf",
+			appContent: "# module \"vpc\" {\n#   source = \"../lib\"\n# }\n// module \"vpc2\" { source = \"../lib\" }\n",
+		},
+		{
+			eco:        ecosystem.Terragrunt,
+			libFile:    "tgc/lib/terragrunt.hcl",
+			appFile:    "tgc/app/terragrunt.hcl",
+			appContent: "# dependency \"vpc\" { config_path = \"../lib\" }\n// terraform { source = \"../lib\" }\n",
+		},
 	}
 
 	for _, tc := range cases {
@@ -293,5 +319,36 @@ func TestMavenParentRelativePath(t *testing.T) {
 	}
 	if !reflect.DeepEqual(deps, []string{"parent"}) {
 		t.Fatalf("deps = %v, want [parent]", deps)
+	}
+}
+
+func TestTerragruntCrossModuleAndDependenciesBlock(t *testing.T) {
+	root := t.TempDir()
+	writeManifest(t, root, "infra/modules/vpc/main.tf", "variable \"cidr\" {}\n")
+	writeManifest(t, root, "infra/live/iam/terragrunt.hcl", "inputs = {}\n")
+	writeManifest(t, root, "infra/live/dns/terragrunt.hcl", "inputs = {}\n")
+	writeManifest(t, root, "infra/live/app/terragrunt.hcl", `
+terraform {
+  source = "../../modules/vpc//."
+}
+
+dependencies {
+  paths = ["../iam", "../dns"]
+}
+`)
+
+	targets := []ecosystem.Target{
+		{Name: "vpc", Dir: filepath.Join(root, "infra", "modules", "vpc")},
+		{Name: "iam", Dir: filepath.Join(root, "infra", "live", "iam")},
+		{Name: "dns", Dir: filepath.Join(root, "infra", "live", "dns")},
+		{Name: "app", Dir: filepath.Join(root, "infra", "live", "app")},
+	}
+	deps, err := ecosystem.Terragrunt.Dependencies(targets[3], ecosystem.NewRepo(root, targets))
+	if err != nil {
+		t.Fatalf("Terragrunt.Dependencies: %v", err)
+	}
+	want := []string{"vpc", "iam", "dns"}
+	if !reflect.DeepEqual(deps, want) {
+		t.Fatalf("deps = %v, want %v", deps, want)
 	}
 }

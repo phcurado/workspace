@@ -22,8 +22,8 @@ hero:
 features:
   - title: Automatic discovery
     details: Walks the repository while respecting .gitignore and reads standard project manifests without requiring a config file.
-  - title: 14 languages out of the box
-    details: Detects projects and in-repo dependencies for Go, JS/TS, Rust, Python, Elixir, Ruby, PHP, Dart, .NET, Zig, Swift, Maven, Gradle, and Gleam.
+  - title: 16 ecosystems out of the box
+    details: Detects projects and in-repo dependencies for Go, JS/TS, Rust, Python, Elixir, Ruby, PHP, Dart, .NET, Zig, Swift, Maven, Gradle, Gleam, Terraform/OpenTofu, and Terragrunt.
   - title: Delegates to your tools
     details: Runs whatever command you pass (mise, make, just, go, pnpm, cargo) in dependency order instead of replacing your task runner.
   - title: Git-aware filtering

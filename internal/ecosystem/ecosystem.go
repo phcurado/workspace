@@ -19,20 +19,22 @@ type Language string
 
 // Built-in language identifiers.
 const (
-	LangGo     Language = "go"
-	LangJS     Language = "js"
-	LangRust   Language = "rust"
-	LangPython Language = "python"
-	LangElixir Language = "elixir"
-	LangRuby   Language = "ruby"
-	LangPHP    Language = "php"
-	LangDart   Language = "dart"
-	LangDotNet Language = "dotnet"
-	LangZig    Language = "zig"
-	LangSwift  Language = "swift"
-	LangMaven  Language = "maven"
-	LangGradle Language = "gradle"
-	LangGleam  Language = "gleam"
+	LangGo         Language = "go"
+	LangJS         Language = "js"
+	LangRust       Language = "rust"
+	LangPython     Language = "python"
+	LangElixir     Language = "elixir"
+	LangRuby       Language = "ruby"
+	LangPHP        Language = "php"
+	LangDart       Language = "dart"
+	LangDotNet     Language = "dotnet"
+	LangZig        Language = "zig"
+	LangSwift      Language = "swift"
+	LangMaven      Language = "maven"
+	LangGradle     Language = "gradle"
+	LangGleam      Language = "gleam"
+	LangTerraform  Language = "terraform"
+	LangTerragrunt Language = "terragrunt"
 )
 
 // Color names a semantic terminal color for rendering a language.
@@ -107,27 +109,29 @@ type Ecosystem struct {
 }
 
 var byLanguage = map[Language]Ecosystem{
-	LangGo:     Go,
-	LangJS:     JS,
-	LangRust:   Rust,
-	LangPython: Python,
-	LangElixir: Elixir,
-	LangRuby:   Ruby,
-	LangPHP:    PHP,
-	LangDart:   Dart,
-	LangDotNet: DotNet,
-	LangZig:    Zig,
-	LangSwift:  Swift,
-	LangMaven:  Maven,
-	LangGradle: Gradle,
-	LangGleam:  Gleam,
+	LangGo:         Go,
+	LangJS:         JS,
+	LangRust:       Rust,
+	LangPython:     Python,
+	LangElixir:     Elixir,
+	LangRuby:       Ruby,
+	LangPHP:        PHP,
+	LangDart:       Dart,
+	LangDotNet:     DotNet,
+	LangZig:        Zig,
+	LangSwift:      Swift,
+	LangMaven:      Maven,
+	LangGradle:     Gradle,
+	LangGleam:      Gleam,
+	LangTerraform:  Terraform,
+	LangTerragrunt: Terragrunt,
 }
 
 // Default returns the built-in language ecosystems in deterministic order.
 func Default() []Ecosystem {
 	return []Ecosystem{
 		Go, JS, Rust, Python, Elixir, Ruby, PHP, Dart, DotNet, Zig,
-		Swift, Maven, Gradle, Gleam,
+		Swift, Maven, Gradle, Gleam, Terraform, Terragrunt,
 	}
 }
 

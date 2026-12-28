@@ -22,8 +22,8 @@ builds their dependency graph, checks the Git diff, and runs commands on the
 affected projects in dependency order.
 
 Use it locally or in CI across Go, JavaScript, Rust, Python, Elixir, Ruby, PHP,
-Dart, .NET, Zig, Swift, Maven, Gradle, Gleam, or any other language in the same
-repository.
+Dart, .NET, Zig, Swift, Maven, Gradle, Gleam, Terraform / OpenTofu, Terragrunt,
+or any other language in the same repository.
 
 ## Quick start
 
@@ -156,22 +156,24 @@ of language.
 These ecosystems are detected automatically along with their in-repo
 dependencies:
 
-| Language       | Manifest                           | In-repo dependency inference                            |
-| -------------- | ---------------------------------- | ------------------------------------------------------- |
-| Go             | `go.mod`                           | `replace` directives and `go.work` modules              |
-| JS / TS        | `package.json`                     | `workspace:`, `file:`, `link:`, and `portal:` deps      |
-| Rust           | `Cargo.toml`                       | `path` and workspace dependencies                       |
-| Python         | `pyproject.toml`                   | uv (`path` / `workspace`), Poetry `path`, and `file://` |
-| Elixir         | `mix.exs`                          | `path:` dependencies                                    |
-| Ruby           | `Gemfile`                          | `path:` / `:path =>` dependencies                       |
-| PHP            | `composer.json`                    | `path` repositories                                     |
-| Dart / Flutter | `pubspec.yaml`                     | `path:` dependencies                                    |
-| .NET (C# / F#) | `*.csproj`, `*.fsproj`             | `<ProjectReference>` elements                           |
-| Zig            | `build.zig.zon`                    | `.path` dependencies                                    |
-| Swift          | `Package.swift`                    | `.package(path:)` dependencies                          |
-| Maven (Java)   | `pom.xml`                          | `<parent>` and `<dependencies>` coordinates             |
-| Gradle         | `build.gradle`, `build.gradle.kts` | `project(":...")` references and `settings.gradle`      |
-| Gleam          | `gleam.toml`                       | `path` dependencies                                     |
+| Language             | Manifest                           | In-repo dependency inference                                       |
+| -------------------- | ---------------------------------- | ------------------------------------------------------------------ |
+| Go                   | `go.mod`                           | `replace` directives and `go.work` modules                         |
+| JS / TS              | `package.json`                     | `workspace:`, `file:`, `link:`, and `portal:` deps                 |
+| Rust                 | `Cargo.toml`                       | `path` and workspace dependencies                                  |
+| Python               | `pyproject.toml`                   | uv (`path` / `workspace`), Poetry `path`, and `file://`            |
+| Elixir               | `mix.exs`                          | `path:` dependencies                                               |
+| Ruby                 | `Gemfile`                          | `path:` / `:path =>` dependencies                                  |
+| PHP                  | `composer.json`                    | `path` repositories                                                |
+| Dart / Flutter       | `pubspec.yaml`                     | `path:` dependencies                                               |
+| .NET (C# / F#)       | `*.csproj`, `*.fsproj`             | `<ProjectReference>` elements                                      |
+| Zig                  | `build.zig.zon`                    | `.path` dependencies                                               |
+| Swift                | `Package.swift`                    | `.package(path:)` dependencies                                     |
+| Maven (Java)         | `pom.xml`                          | `<parent>` and `<dependencies>` coordinates                        |
+| Gradle               | `build.gradle`, `build.gradle.kts` | `project(":...")` references and `settings.gradle`                 |
+| Gleam                | `gleam.toml`                       | `path` dependencies                                                |
+| Terraform / OpenTofu | `*.tf`, `*.tofu`                   | Local `module` `source` paths                                      |
+| Terragrunt           | `terragrunt.hcl`                   | Local `terraform.source`, `dependency.config_path`, `dependencies` |
 
 See the [docs](https://phcurado.github.io/workspace/) for more.
 
