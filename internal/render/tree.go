@@ -52,9 +52,9 @@ func Tree(w io.Writer, nodes []Node, opts Options) {
 	}
 	sortNodeNames(roots, byName)
 
-	seen := make(map[string]bool, len(nodes))
+	visiting := make(map[string]bool, len(nodes))
 	for i, r := range roots {
-		writeNode(w, byName, r, nil, i == len(roots)-1, true, seen, opts)
+		writeNode(w, byName, r, nil, i == len(roots)-1, true, visiting, opts)
 	}
 }
 
@@ -65,7 +65,7 @@ func writeNode(
 	ancestorContinues []bool,
 	isLastSibling bool,
 	topLevel bool,
-	seen map[string]bool,
+	visiting map[string]bool,
 	opts Options,
 ) {
 	n, ok := byName[name]
@@ -152,10 +152,11 @@ func writeNode(
 	}
 	_, _ = fmt.Fprintln(w, b.String())
 
-	if seen[name] {
+	if visiting[name] {
 		return
 	}
-	seen[name] = true
+	visiting[name] = true
+	defer delete(visiting, name)
 
 	deps := append([]string(nil), n.Deps...)
 	sortNodeNames(deps, byName)
@@ -167,7 +168,7 @@ func writeNode(
 		} else {
 			next = append(append([]bool(nil), ancestorContinues...), !isLastSibling)
 		}
-		writeNode(w, byName, depName, next, childIsLast, false, seen, opts)
+		writeNode(w, byName, depName, next, childIsLast, false, visiting, opts)
 	}
 }
 

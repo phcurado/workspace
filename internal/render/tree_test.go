@@ -117,3 +117,29 @@ func TestTreeOrdersByFolderThenLanguageAndDedupsIcons(t *testing.T) {
 		t.Fatalf("Tree output:\n%q\nwant:\n%q", buf.String(), want)
 	}
 }
+
+func TestTreeExpandsSharedSubtreeConsistently(t *testing.T) {
+	nodes := []render.Node{
+		{Name: "api", Deps: []string{"accounts", "warehouse"}},
+		{Name: "accounts", Deps: []string{"ecto_utils"}},
+		{Name: "warehouse", Deps: []string{"ecto_utils"}},
+		{Name: "ecto_utils", Deps: []string{"logger_utils"}},
+		{Name: "logger_utils"},
+	}
+	var buf bytes.Buffer
+	render.Tree(&buf, nodes, render.Options{})
+
+	want := strings.Join([]string{
+		"api",
+		"├── accounts",
+		"│   └── ecto_utils",
+		"│       └── logger_utils",
+		"└── warehouse",
+		"    └── ecto_utils",
+		"        └── logger_utils",
+		"",
+	}, "\n")
+	if buf.String() != want {
+		t.Fatalf("Tree diamond output:\n%s\nwant:\n%s", buf.String(), want)
+	}
+}
