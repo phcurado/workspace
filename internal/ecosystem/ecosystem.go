@@ -29,6 +29,10 @@ const (
 	LangDart   Language = "dart"
 	LangDotNet Language = "dotnet"
 	LangZig    Language = "zig"
+	LangSwift  Language = "swift"
+	LangMaven  Language = "maven"
+	LangGradle Language = "gradle"
+	LangGleam  Language = "gleam"
 )
 
 // Color names a semantic terminal color for rendering a language.
@@ -113,11 +117,18 @@ var byLanguage = map[Language]Ecosystem{
 	LangDart:   Dart,
 	LangDotNet: DotNet,
 	LangZig:    Zig,
+	LangSwift:  Swift,
+	LangMaven:  Maven,
+	LangGradle: Gradle,
+	LangGleam:  Gleam,
 }
 
 // Default returns the built-in language ecosystems in deterministic order.
 func Default() []Ecosystem {
-	return []Ecosystem{Go, JS, Rust, Python, Elixir, Ruby, PHP, Dart, DotNet, Zig}
+	return []Ecosystem{
+		Go, JS, Rust, Python, Elixir, Ruby, PHP, Dart, DotNet, Zig,
+		Swift, Maven, Gradle, Gleam,
+	}
 }
 
 // Lookup returns the built-in Ecosystem for lang.

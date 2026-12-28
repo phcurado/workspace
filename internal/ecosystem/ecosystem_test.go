@@ -124,6 +124,34 @@ func TestAllEcosystemsDetectAndInferDeps(t *testing.T) {
 			appFile:    "zig/app/build.zig.zon",
 			appContent: `.{ .name = .zig_app, .dependencies = .{ .zig_lib = .{ .path = "../lib" } } }`,
 		},
+		{
+			eco:        ecosystem.Swift,
+			libFile:    "swift/lib/Package.swift",
+			libContent: `let package = Package(name: "Core")`,
+			appFile:    "swift/app/Package.swift",
+			appContent: "let package = Package(\n  name: \"App\",\n  dependencies: [\n    .package(name: \"Core\", path: \"../lib\"),\n  ]\n)\n",
+		},
+		{
+			eco:        ecosystem.Maven,
+			libFile:    "maven/lib/pom.xml",
+			libContent: `<project><groupId>com.example</groupId><artifactId>core</artifactId></project>`,
+			appFile:    "maven/app/pom.xml",
+			appContent: `<project><parent><groupId>com.example</groupId><artifactId>root</artifactId></parent><artifactId>app</artifactId><dependencies><dependency><groupId>${project.groupId}</groupId><artifactId>core</artifactId></dependency></dependencies></project>`,
+		},
+		{
+			eco:        ecosystem.Gradle,
+			libFile:    "gradle/lib/build.gradle.kts",
+			libContent: `plugins { kotlin("jvm") }`,
+			appFile:    "gradle/app/build.gradle.kts",
+			appContent: "dependencies {\n  implementation(project(\":gradle:lib\"))\n}\n",
+		},
+		{
+			eco:        ecosystem.Gleam,
+			libFile:    "gleam/lib/gleam.toml",
+			libContent: "name = \"core\"\n",
+			appFile:    "gleam/app/gleam.toml",
+			appContent: "name = \"app\"\n\n[dependencies]\ncore = { path = \"../lib\" }\n",
+		},
 	}
 
 	for _, tc := range cases {
@@ -192,6 +220,18 @@ func TestCommentedDepsIgnored(t *testing.T) {
 			appFile:    "dt/app/pubspec.yaml",
 			appContent: "name: app\n# dependencies:\n#   lib:\n#     path: ../lib\n",
 		},
+		{
+			eco:        ecosystem.Swift,
+			libFile:    "sw/lib/Package.swift",
+			appFile:    "sw/app/Package.swift",
+			appContent: "let package = Package(\n  name: \"App\",\n  dependencies: [\n    // .package(path: \"../lib\"),\n  ]\n)\n",
+		},
+		{
+			eco:        ecosystem.Gradle,
+			libFile:    "gr/lib/build.gradle.kts",
+			appFile:    "gr/app/build.gradle.kts",
+			appContent: "dependencies {\n  // implementation(project(\":gr:lib\"))\n}\n",
+		},
 	}
 
 	for _, tc := range cases {
@@ -212,5 +252,46 @@ func TestCommentedDepsIgnored(t *testing.T) {
 				t.Errorf("expected commented dep to be ignored, got %v", deps)
 			}
 		})
+	}
+}
+
+func TestGradleNestedSettingsAndCustomProjectDir(t *testing.T) {
+	root := t.TempDir()
+	writeManifest(t, root, "mobile/settings.gradle.kts", "include(\":app\", \":core\")\nproject(\":core\").projectDir = file(\"libs/shared-core\")\n")
+	writeManifest(t, root, "mobile/libs/shared-core/build.gradle.kts", `plugins { kotlin("jvm") }`)
+	writeManifest(t, root, "mobile/app/build.gradle.kts", "dependencies {\n  implementation(project(\":core\"))\n}\n")
+
+	coreDir := filepath.Join(root, "mobile", "libs", "shared-core")
+	appDir := filepath.Join(root, "mobile", "app")
+	targets := []ecosystem.Target{
+		{Name: "shared-core", Dir: coreDir},
+		{Name: "app", Dir: appDir},
+	}
+	deps, err := ecosystem.Gradle.Dependencies(targets[1], ecosystem.NewRepo(root, targets))
+	if err != nil {
+		t.Fatalf("Gradle.Dependencies: %v", err)
+	}
+	if !reflect.DeepEqual(deps, []string{"shared-core"}) {
+		t.Fatalf("deps = %v, want [shared-core]", deps)
+	}
+}
+
+func TestMavenParentRelativePath(t *testing.T) {
+	root := t.TempDir()
+	writeManifest(t, root, "jvm/parent/pom.xml", `<project><groupId>com.example</groupId><artifactId>parent</artifactId></project>`)
+	writeManifest(t, root, "jvm/service/pom.xml", `<project><parent><groupId>com.example</groupId><artifactId>parent</artifactId><relativePath>../parent/pom.xml</relativePath></parent><artifactId>service</artifactId></project>`)
+
+	parentDir := filepath.Join(root, "jvm", "parent")
+	svcDir := filepath.Join(root, "jvm", "service")
+	targets := []ecosystem.Target{
+		{Name: "parent", Dir: parentDir},
+		{Name: "service", Dir: svcDir},
+	}
+	deps, err := ecosystem.Maven.Dependencies(targets[1], ecosystem.NewRepo(root, targets))
+	if err != nil {
+		t.Fatalf("Maven.Dependencies: %v", err)
+	}
+	if !reflect.DeepEqual(deps, []string{"parent"}) {
+		t.Fatalf("deps = %v, want [parent]", deps)
 	}
 }
