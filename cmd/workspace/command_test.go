@@ -12,6 +12,8 @@ import (
 
 func setupMonorepo(t *testing.T) string {
 	t.Helper()
+	t.Setenv("WORKSPACE_BASE", "")
+	t.Setenv("WORKSPACE_HEAD", "")
 	root := t.TempDir()
 	runGit := func(args ...string) {
 		t.Helper()
@@ -153,6 +155,8 @@ func TestExecuteWorkspaceBaseEnv(t *testing.T) {
 }
 
 func TestExecuteRejectsInvalidInputs(t *testing.T) {
+	t.Setenv("WORKSPACE_BASE", "")
+	t.Setenv("WORKSPACE_HEAD", "")
 	root := t.TempDir()
 	cases := []struct {
 		name string
