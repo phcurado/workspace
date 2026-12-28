@@ -82,6 +82,7 @@ func graphCommand(root string) *cli.Command {
 				for i, p := range projects {
 					nodes[i] = render.Node{
 						Name:      p.Name,
+						Path:      p.Path,
 						Languages: p.Languages,
 						Tags:      p.Tags,
 						Deps:      p.Deps,

@@ -93,3 +93,23 @@ func TestNonStdioWriterIgnoresCIAndForceColorEnv(t *testing.T) {
 		t.Error("IsInteractive(&buf) = true, want false")
 	}
 }
+
+func TestTreeOrdersByRepoPathAndDedupsIcons(t *testing.T) {
+	nodes := []render.Node{
+		{Name: "alpha", Path: "sites/alpha", Languages: []ecosystem.Language{ecosystem.LangJS}},
+		{Name: "zebra", Path: "apps/zebra", Languages: []ecosystem.Language{ecosystem.LangGo}},
+		{Name: "cloudflare", Path: "infra/live/cloudflare", Languages: []ecosystem.Language{ecosystem.LangTerraform, ecosystem.LangTerragrunt}},
+	}
+	var buf bytes.Buffer
+	render.Tree(&buf, nodes, render.Options{Icons: true})
+
+	want := strings.Join([]string{
+		ecosystem.Go.Icon + " zebra",
+		ecosystem.Terraform.Icon + " cloudflare",
+		ecosystem.JS.Icon + " alpha",
+		"",
+	}, "\n")
+	if buf.String() != want {
+		t.Fatalf("Tree output:\n%q\nwant:\n%q", buf.String(), want)
+	}
+}

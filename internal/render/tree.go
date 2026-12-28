@@ -14,6 +14,7 @@ import (
 // Node is a project entry to render in the dependency tree.
 type Node struct {
 	Name      string
+	Path      string
 	Languages []ecosystem.Language
 	Tags      []string
 	Deps      []string
@@ -48,7 +49,7 @@ func Tree(w io.Writer, nodes []Node, opts Options) {
 			roots = append(roots, n.Name)
 		}
 	}
-	sort.Strings(roots)
+	sortNodeNames(roots, byName)
 
 	seen := make(map[string]bool, len(nodes))
 	for i, r := range roots {
@@ -112,7 +113,13 @@ func writeNode(
 	if len(n.Languages) > 0 {
 		if opts.Icons {
 			wroteIcon := false
+			seenIcon := make(map[string]bool, len(n.Languages))
 			for _, lang := range n.Languages {
+				eco, ok := ecosystem.Lookup(lang)
+				if !ok || eco.Icon == "" || seenIcon[eco.Icon] {
+					continue
+				}
+				seenIcon[eco.Icon] = true
 				if icon := formatIcon(opts.Color, lang); icon != "" {
 					if wroteIcon {
 						b.WriteByte(' ')
@@ -150,7 +157,7 @@ func writeNode(
 	seen[name] = true
 
 	deps := append([]string(nil), n.Deps...)
-	sort.Strings(deps)
+	sortNodeNames(deps, byName)
 	for i, depName := range deps {
 		childIsLast := i == len(deps)-1
 		var next []bool
@@ -161,4 +168,14 @@ func writeNode(
 		}
 		writeNode(w, byName, depName, next, childIsLast, false, seen, opts)
 	}
+}
+
+func sortNodeNames(names []string, byName map[string]Node) {
+	sort.Slice(names, func(i, j int) bool {
+		pi, pj := byName[names[i]].Path, byName[names[j]].Path
+		if pi != pj {
+			return pi < pj
+		}
+		return names[i] < names[j]
+	})
 }
