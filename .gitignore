@@ -1,0 +1,5 @@
+/bin/
+/workspace
+*.test
+coverage.out
+.DS_Store

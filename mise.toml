@@ -1,0 +1,49 @@
+[tools]
+go = "1.26"
+golangci-lint = "2.12.2"
+dprint = "0.55.1"
+
+[tasks.build]
+description = "Build the workspace binary"
+run = "go build -o bin/workspace ./cmd/workspace"
+
+[tasks.install]
+description = "Install the workspace binary to ~/.local/bin"
+depends = ["build"]
+run = "mkdir -p ~/.local/bin && install -m 0755 bin/workspace ~/.local/bin/workspace"
+
+[tasks.uninstall]
+description = "Remove the installed workspace binary"
+run = "rm -f ~/.local/bin/workspace"
+
+[tasks.test]
+description = "Run race-enabled tests"
+run = "go test -race ./..."
+
+[tasks."lint:go"]
+description = "Lint Go code with golangci-lint"
+run = "golangci-lint run"
+
+[tasks."lint:format"]
+description = "Check Markdown formatting with dprint"
+run = "dprint check"
+
+[tasks.lint]
+description = "Lint Go code and check Markdown formatting"
+depends = ["lint:go", "lint:format"]
+
+[tasks."fmt:go"]
+description = "Format Go code"
+run = "gofmt -w ."
+
+[tasks."fmt:docs"]
+description = "Format Markdown files"
+run = "dprint fmt"
+
+[tasks.fmt]
+description = "Format Go and Markdown files"
+depends = ["fmt:go", "fmt:docs"]
+
+[tasks.tidy]
+description = "Tidy go.mod and go.sum"
+run = "go mod tidy"
