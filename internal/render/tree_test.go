@@ -25,9 +25,9 @@ func TestTree(t *testing.T) {
 	want := strings.Join([]string{
 		"✔ (go) api",
 		"└── ✔ (go) core",
-		"✔ (rust) desktop",
 		"● (js) web  [deploy]",
 		"└── ✚ (js) ui",
+		"✔ (rust) desktop",
 		"",
 	}, "\n")
 	if buf.String() != want {
@@ -94,9 +94,11 @@ func TestNonStdioWriterIgnoresCIAndForceColorEnv(t *testing.T) {
 	}
 }
 
-func TestTreeOrdersByRepoPathAndDedupsIcons(t *testing.T) {
+func TestTreeOrdersByFolderThenLanguageAndDedupsIcons(t *testing.T) {
 	nodes := []render.Node{
 		{Name: "alpha", Path: "sites/alpha", Languages: []ecosystem.Language{ecosystem.LangJS}},
+		{Name: "kb", Path: "apps/kb", Languages: []ecosystem.Language{ecosystem.LangPython}},
+		{Name: "web", Path: "apps/web", Languages: []ecosystem.Language{ecosystem.LangJS}},
 		{Name: "zebra", Path: "apps/zebra", Languages: []ecosystem.Language{ecosystem.LangGo}},
 		{Name: "cloudflare", Path: "infra/live/cloudflare", Languages: []ecosystem.Language{ecosystem.LangTerraform, ecosystem.LangTerragrunt}},
 	}
@@ -105,6 +107,8 @@ func TestTreeOrdersByRepoPathAndDedupsIcons(t *testing.T) {
 
 	want := strings.Join([]string{
 		ecosystem.Go.Icon + " zebra",
+		ecosystem.JS.Icon + " web",
+		ecosystem.Python.Icon + " kb",
 		ecosystem.Terraform.Icon + " cloudflare",
 		ecosystem.JS.Icon + " alpha",
 		"",

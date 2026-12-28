@@ -4,6 +4,7 @@ package render
 import (
 	"fmt"
 	"io"
+	"path"
 	"sort"
 	"strings"
 
@@ -172,10 +173,26 @@ func writeNode(
 
 func sortNodeNames(names []string, byName map[string]Node) {
 	sort.Slice(names, func(i, j int) bool {
-		pi, pj := byName[names[i]].Path, byName[names[j]].Path
-		if pi != pj {
-			return pi < pj
+		di, li, ni := nodeSortKey(byName[names[i]])
+		dj, lj, nj := nodeSortKey(byName[names[j]])
+		if di != dj {
+			return di < dj
 		}
-		return names[i] < names[j]
+		if li != lj {
+			return li < lj
+		}
+		return ni < nj
 	})
+}
+
+func nodeSortKey(n Node) (dir, lang, name string) {
+	if n.Path != "" && n.Path != "." {
+		dir = path.Dir(n.Path)
+	}
+	if len(n.Languages) > 0 {
+		lang = string(n.Languages[0])
+	} else {
+		lang = "~"
+	}
+	return dir, lang, n.Name
 }
