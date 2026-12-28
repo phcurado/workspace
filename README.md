@@ -18,11 +18,11 @@
 ## Introduction
 
 `workspace` helps you work with monorepos. It finds projects in a repository,
-builds their dependency graph, checks the Git diff, and delegates commands to
+builds their dependency graph, checks the Git diff, and runs commands on the
 affected projects in dependency order.
 
 Use it locally or in CI across Go, JavaScript, Rust, Python, Elixir, Ruby, PHP,
-Dart, .NET, Zig, or any other stack in the same repository.
+Dart, .NET, Zig, or any other language in the same repository.
 
 ## Quick start
 
@@ -32,7 +32,7 @@ Install the latest release:
 curl -fsSL https://raw.githubusercontent.com/phcurado/workspace/main/install.sh | sh
 ```
 
-Or with [mise](https://mise.jdx.dev) or Go:
+Or install with [mise](https://mise.jdx.dev) or Go:
 
 ```sh
 mise use -g github:phcurado/workspace
@@ -40,8 +40,8 @@ mise use -g github:phcurado/workspace
 go install github.com/phcurado/workspace/cmd/workspace@latest
 ```
 
-No setup is required to start. Run `workspace graph` in any repository to
-inspect its dependency graph and see what changed against `main`:
+Run `workspace graph` in any repository to inspect the dependency tree and see
+what changed against `main`:
 
 ```sh
 workspace graph --base main
@@ -56,58 +56,80 @@ workspace graph --base main
 
 - `✚` modified directly
 - `●` affected through a dependency
-- `✔` clean (not modified nor affected)
+- `✔` clean
 
 Run a command on affected projects in dependency order:
 
 ```sh
-workspace run --affected --base main -- mise run test
-workspace run --affected --base main --lang go -- go test ./...
+workspace run -a --base main -- mise run test
+workspace run -a --base main --lang go -- go test ./...
 ```
 
-List affected projects as JSON for CI matrices:
+List affected projects as JSON:
 
 ```sh
-workspace list --affected --base main --format json
+workspace list -a --base main --format json
 ```
 
 ```json
 [{"name": "web", "path": "apps/web", "languages": ["js"], "deps": ["ui"]}]
 ```
 
+## GitHub Actions
+
+```yaml
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - run: curl -fsSL https://raw.githubusercontent.com/phcurado/workspace/main/install.sh | sh
+
+      - run: workspace graph --base origin/main
+      - run: workspace run -a --base origin/main -- mise run lint
+      - run: workspace run -a --base origin/main -- mise run test
+```
+
 ## Commands
 
-| Command           | Description                                                                                                                   |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `workspace init`  | Create a starter `workspace.toml` at the repository root                                                                      |
-| `workspace graph` | Print the project dependency tree (`--base`, `--head`, `--format`)                                                            |
-| `workspace list`  | List projects as names, paths, or JSON (`--modified`, `--affected`, `--lang`, `--tag`, `--format`)                            |
-| `workspace run`   | Run a command across projects in dependency order (`--modified`, `--affected`, `-p`, `--lang`, `--tag`, `-j`, `--keep-going`) |
+| Command           | Description                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| `workspace init`  | Create a starter `workspace.toml` at the repository root                                                      |
+| `workspace graph` | Print the project dependency tree (`--base`, `--head`, `--format`)                                            |
+| `workspace list`  | List projects as names, paths, or JSON (`-m`, `-a`, `--lang`, `--tag`, `--format`, `-q`)                      |
+| `workspace run`   | Run a command across projects in dependency order (`-m`, `-a`, `-p`, `--lang`, `--tag`, `-j`, `--keep-going`) |
 
 Run `workspace <command> -h` for help.
 
 ## Configuration
 
-`workspace` works without any config file by walking the repository (respecting
-`.gitignore`) and detecting projects from their manifests.
+`workspace` works without a config file by walking the repository (respecting
+`.gitignore`) and reading standard project manifests.
 
-When you need overrides or extra metadata, add a `workspace.toml`.
+Add a `workspace.toml` when you need overrides.
 
-### Root `workspace.toml` (optional)
+### Root `workspace.toml`
 
 ```toml
-# Directories or globs to exclude from discovery
 ignore = ["examples/*", "sandbox/**"]
 
-# Optional: restrict discovery to specific globs instead of walking the repo
+# Optional: limit discovery to specific paths instead of walking the repo
 # projects = ["apps/*", "packages/*"]
 ```
 
-### Per-project `workspace.toml` (optional)
+### Project `workspace.toml`
 
-Place a `workspace.toml` inside any directory to configure project-specific
-options or to register a directory that has no recognized language manifest
-(such as `infra/` or `docs/`):
+Add a `workspace.toml` inside a project directory to set tags, extra
+dependencies, or watched files, or to include a directory with no manifest:
 
 ```toml
 name = "platform"
@@ -121,11 +143,11 @@ watch = [
 
 ## Languages
 
-Any directory with a `workspace.toml` can participate in the workspace,
-regardless of language.
+Add a `workspace.toml` to any directory to include it as a project, regardless
+of language.
 
-For common stacks, `workspace` detects projects and in-repo dependencies
-automatically:
+These ecosystems are detected automatically along with their in-repo
+dependencies:
 
 | Language       | Manifest               | In-repo dependency inference                            |
 | -------------- | ---------------------- | ------------------------------------------------------- |
@@ -139,6 +161,8 @@ automatically:
 | Dart / Flutter | `pubspec.yaml`         | `path:` dependencies                                    |
 | .NET (C# / F#) | `*.csproj`, `*.fsproj` | `<ProjectReference>` elements                           |
 | Zig            | `build.zig.zon`        | `.path` dependencies                                    |
+
+See the [docs](https://phcurado.github.io/workspace/) for more.
 
 ## License
 

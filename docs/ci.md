@@ -1,52 +1,75 @@
 # CI / CD
 
-## Running checks on affected projects
+## GitHub Actions
 
-In GitHub Actions, check out full Git history (`fetch-depth: 0`) and set
-`WORKSPACE_BASE` once so every subsequent command stays short:
-
-```yaml
-- uses: actions/checkout@v7
-  with:
-    fetch-depth: 0
-
-- name: Set base ref
-  run: echo "WORKSPACE_BASE=origin/main" >> "$GITHUB_ENV"
-
-- name: Show affected projects
-  run: workspace graph
-
-- name: Run checks
-  run: workspace run -a -- mise run check
-
-- name: Run tests
-  run: workspace run -a -- mise run test
-```
-
-## Dynamic CI matrices
-
-Use `workspace list -a --format json` to drive a matrix job:
+Check out full Git history (`fetch-depth: 0`) so `workspace` can diff against
+the base branch:
 
 ```yaml
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
 jobs:
-  detect:
+  ci:
     runs-on: ubuntu-latest
-    outputs:
-      projects: ${{ steps.list.outputs.projects }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - id: list
-        run: echo "projects=$(workspace list -a --base HEAD~1 --tag deploy --format json)" >> "$GITHUB_OUTPUT"
 
-  deploy:
-    needs: detect
-    if: needs.detect.outputs.projects != '[]'
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        project: ${{ fromJSON(needs.detect.outputs.projects) }}
-    steps:
-      - run: echo "Deploying ${{ matrix.project.name }} from ${{ matrix.project.path }}"
+      - uses: jdx/mise-action@v5
+
+      - name: Install workspace
+        run: curl -fsSL https://raw.githubusercontent.com/phcurado/workspace/main/install.sh | sh
+
+      - name: Show affected projects
+        run: workspace graph --base origin/main
+
+      - name: Lint
+        run: workspace run -a --base origin/main -- mise run lint
+
+      - name: Test
+        run: workspace run -a --base origin/main -- mise run test
+
+      - name: Build
+        run: workspace run -a --base origin/main -- mise run build
+```
+
+You can also export `WORKSPACE_BASE=origin/main` once (in `$GITHUB_ENV` or
+`env:`) to omit `--base` from each command.
+
+## Push to `main` and pull requests
+
+On a pull request, compare against the PR base branch (`origin/<base_ref>`). On
+a push to `main`, compare against `HEAD~1`:
+
+```yaml
+      - name: Set base ref
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "WORKSPACE_BASE=origin/${{ github.base_ref }}" >> "$GITHUB_ENV"
+          else
+            echo "WORKSPACE_BASE=HEAD~1" >> "$GITHUB_ENV"
+          fi
+
+      - run: workspace graph
+      - run: workspace run -a -- mise run test
+```
+
+## Filtering by tag or language
+
+Scope a CI step to a subset of affected projects:
+
+```sh
+workspace run -a --lang go -- go test -race ./...
+workspace run -a --tag deploy -- mise run deploy
+```
+
+Use `-q` (`--quiet`) when a script only needs a yes/no check:
+
+```sh
+workspace list -q -a --tag deploy && ./scripts/notify.sh
 ```

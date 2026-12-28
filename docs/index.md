@@ -4,7 +4,7 @@ layout: home
 hero:
   name: workspace
   text: Manage monorepos across languages
-  tagline: Discover projects, build the dependency graph, check Git diffs, and run commands on affected projects in dependency order.
+  tagline: Find projects, build their dependency graph, check Git diffs, and run commands on affected projects in dependency order.
   image:
     src: /logo.png
     alt: workspace
@@ -20,12 +20,12 @@ hero:
       link: https://github.com/phcurado/workspace
 
 features:
-  - title: Zero setup by default
-    details: Walks your repository while respecting .gitignore and detects projects from standard language manifests.
-  - title: Built for polyglot repos
-    details: Built-in detection and dependency inference for 10 languages, plus workspace.toml for any other directory.
-  - title: Not a task runner
-    details: Delegates execution to the tools your projects already use (mise, make, just, go, pnpm, cargo) in dependency order.
-  - title: CI-friendly output
-    details: Filter by modified, affected, language, or tag and emit plain names, paths, or JSON for CI matrices.
+  - title: Automatic discovery
+    details: Walks the repository while respecting .gitignore and reads standard project manifests without requiring a config file.
+  - title: 10 languages out of the box
+    details: Detects projects and in-repo dependencies for Go, JS/TS, Rust, Python, Elixir, Ruby, PHP, Dart, .NET, and Zig.
+  - title: Delegates to your tools
+    details: Runs whatever command you pass (mise, make, just, go, pnpm, cargo) in dependency order instead of replacing your task runner.
+  - title: Git-aware filtering
+    details: Filter by modified, affected, language, or tag locally and in CI, with name, path, or JSON output.
 ---

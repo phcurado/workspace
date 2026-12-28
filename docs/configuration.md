@@ -1,34 +1,32 @@
 # Configuration
 
-`workspace` requires no configuration to start. By default it walks the
-repository, respects `.gitignore`, skips standard dependency/build directories
-(`node_modules`, `vendor`, `target`, `.venv`, `dist`, etc.), and stops
-descending once a directory is recognized as a project.
+`workspace` works without a config file. By default it walks the repository,
+respects `.gitignore`, skips common build and dependency directories
+(`node_modules`, `vendor`, `target`, `.venv`, `dist`, and hidden directories),
+and stops descending once a directory is recognized as a project.
 
-When you need overrides or extra metadata, add a `workspace.toml`. Unknown keys
-are rejected so typos fail immediately.
+Add a `workspace.toml` when you need overrides. Unknown keys return an error.
 
-## Root `workspace.toml` (optional)
+## Root `workspace.toml`
 
-Place at the repository root to control discovery:
+Controls discovery for the repository:
 
 ```toml
-# Directories or globs to exclude from discovery
 ignore = ["examples/*", "sandbox/**"]
 
-# Restrict discovery to specific globs instead of walking the full repository
+# Optional: restrict discovery to specific paths or globs
 # projects = ["apps/*", "packages/*"]
 ```
 
 - `ignore`: repo-relative globs to skip during discovery.
-- `projects`: optional repo-relative globs restricting which directories are
-  considered as projects.
+- `projects`: repo-relative globs limiting which directories are discovered.
+  Include `"."` if the repository root itself is a project (for example,
+  `projects = [".", "docs"]`).
 
-## Per-project `workspace.toml` (optional)
+## Project `workspace.toml`
 
-Place inside any directory to configure project-specific options, or to
-register a directory that has no recognized language manifest (such as `infra/`
-or `docs/`):
+Add a `workspace.toml` inside any directory to configure that project or to
+include a directory that has no language manifest (such as `infra/` or `docs/`):
 
 ```toml
 name = "platform"
@@ -40,9 +38,9 @@ watch = [
 ]
 ```
 
-- `name`: overrides the default project name (which is the directory basename).
-  Required if two projects share the same directory basename.
-- `tags`: labels usable with `--tag`.
-- `deps`: explicit in-repo dependencies merged with auto-inferred dependencies.
+- `name`: overrides the default project name (the directory basename). Required
+  if two projects share the same directory basename.
+- `tags`: labels used with `--tag`.
+- `deps`: extra in-repo dependencies merged with inferred dependencies.
 - `watch`: repo-relative globs outside the project directory that mark it
-  modified when matched in a Git diff.
+  modified when changed in Git.

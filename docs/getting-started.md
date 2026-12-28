@@ -1,5 +1,8 @@
 # Quick Start
 
+`workspace` finds projects in a repository, infers in-repo dependencies, checks
+what changed in Git, and runs commands on affected projects in dependency order.
+
 ## Install
 
 Install the latest release:
@@ -20,18 +23,18 @@ Or with Go:
 go install github.com/phcurado/workspace/cmd/workspace@latest
 ```
 
-Prebuilt binaries for Linux, macOS, and Windows are also available on [GitHub Releases](https://github.com/phcurado/workspace/releases).
+Prebuilt binaries are also available on
+[GitHub Releases](https://github.com/phcurado/workspace/releases).
 
-## Inspect a repository
+## Inspect the graph
 
-Run `workspace graph` from anywhere inside a repository. No config file is
-required:
+Run `workspace graph` from anywhere inside a repository:
 
 ```sh
 workspace graph
 ```
 
-Pass `--base` to compare against a Git ref and annotate changed projects:
+Pass `--base` to compare against a Git ref:
 
 ```sh
 workspace graph --base main
@@ -49,26 +52,25 @@ workspace graph --base main
 - `✔` clean
 
 When `--head` is omitted, `workspace` compares the merge-base of `--base` and
-`HEAD` against your current working tree, including untracked files.
+`HEAD` against the current working tree, including untracked files.
 
 ## Run commands on affected projects
 
-`workspace` delegates execution to whatever command you pass after `--`:
+Pass the command to run after `--`:
 
 ```sh
-workspace run --affected --base main -- mise run test
-workspace run --affected --base main --lang go -- go test ./...
-workspace run --affected --base main -j 4 -- mise run check
+workspace run -a --base main -- mise run test
+workspace run -a --base main --lang go -- go test ./...
+workspace run -a --base main -j 4 -- mise run check
 ```
 
-Commands run in dependency order (dependencies finish before dependents start).
-When `-j` / `--parallel` is greater than 1, independent projects within each
-dependency wave run concurrently.
+Dependencies finish before dependents start. With `-j` greater than 1,
+independent projects in the same wave run in parallel.
 
-## List projects for scripts and CI
+## List projects
 
 ```sh
 workspace list
-workspace list --affected --base main
-workspace list --affected --base main --format json
+workspace list -a --base main
+workspace list -a --base main --format json
 ```
