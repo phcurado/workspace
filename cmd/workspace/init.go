@@ -2,28 +2,26 @@ package main
 
 import (
 	"context"
-	"flag"
 	"fmt"
-	"io"
+
+	"github.com/urfave/cli/v3"
 
 	"github.com/phcurado/workspace/internal/config"
 )
 
-func runInit(_ context.Context, args []string, root string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet(string(CommandInit), flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	if err := fs.Parse(args); err != nil {
-		return 2
+func initCommand(root string) *cli.Command {
+	return &cli.Command{
+		Name:  string(CommandInit),
+		Usage: "Create a starter workspace.toml at the repository root",
+		Action: func(_ context.Context, cmd *cli.Command) error {
+			if cmd.Args().Len() > 0 {
+				return usageErr(fmt.Errorf("init: unexpected arguments: %v", cmd.Args().Slice()))
+			}
+			if _, err := config.WriteStarter(root); err != nil {
+				return &exitError{code: 1, err: fmt.Errorf("init: %w", err)}
+			}
+			_, _ = fmt.Fprintf(cmd.Root().Writer, "created %s\n", config.Filename)
+			return nil
+		},
 	}
-	if len(fs.Args()) > 0 {
-		_, _ = fmt.Fprintf(stderr, "init: unexpected arguments: %v\n", fs.Args())
-		return 2
-	}
-
-	if _, err := config.WriteStarter(root); err != nil {
-		_, _ = fmt.Fprintf(stderr, "init: %v\n", err)
-		return 1
-	}
-	_, _ = fmt.Fprintf(stdout, "created %s\n", config.Filename)
-	return 0
 }

@@ -3,111 +3,104 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
-	"io"
+
+	"github.com/urfave/cli/v3"
 
 	"github.com/phcurado/workspace/internal/project"
 	"github.com/phcurado/workspace/internal/runner"
 )
 
-func runRun(ctx context.Context, args []string, root string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet(string(CommandRun), flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	var modified, affected, keepGoing bool
-	var base, head string
-	var parallel int
-	var only, tags stringListFlag
-	var langs languageListFlag
-	fs.BoolVar(&modified, "modified", false, "only directly modified projects (requires --base)")
-	fs.BoolVar(&affected, "affected", false, "modified and transitively dependent projects (requires --base)")
-	fs.StringVar(&base, "base", "", "git base ref")
-	fs.StringVar(&head, "head", "", "git head ref (defaults to working tree)")
-	fs.Var(&only, "p", "explicit project name (repeatable)")
-	fs.Var(&langs, "lang", "filter by language (repeatable)")
-	fs.Var(&tags, "tag", "filter by tag from workspace.toml (repeatable)")
-	fs.IntVar(&parallel, "j", 1, "max projects to run concurrently per dependency wave")
-	fs.IntVar(&parallel, "parallel", 1, "max projects to run concurrently per dependency wave")
-	fs.BoolVar(&keepGoing, "keep-going", false, "continue after failures")
-	fs.Usage = func() {
-		_, _ = fmt.Fprintln(stderr, "Usage: workspace run [flags] -- <command> [args...]")
-		fs.PrintDefaults()
-	}
-
-	if err := fs.Parse(args); err != nil {
-		return 2
-	}
-	cmdArgs := fs.Args()
-	if len(cmdArgs) == 0 {
-		_, _ = fmt.Fprintln(stderr, "run: command is required (e.g. workspace run --affected --base main -- mise run test)")
-		return 2
-	}
-	scope, err := resolveChangeScope(modified, affected, base)
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "run: %v\n", err)
-		return 2
-	}
-	if parallel < 1 {
-		_, _ = fmt.Fprintln(stderr, "run: -j/--parallel must be >= 1")
-		return 2
-	}
-
-	projects, err := project.Discover(ctx, root)
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "run: %v\n", err)
-		return 1
-	}
-	g, err := project.BuildGraph(projects)
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "run: %v\n", err)
-		return 1
-	}
-	selected, err := project.Filter(ctx, root, projects, g, project.FilterOptions{
-		Scope:     scope,
-		Base:      base,
-		Head:      head,
-		Only:      only,
-		Languages: langs,
-		Tags:      tags,
-	})
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "run: %v\n", err)
-		if errors.Is(err, project.ErrUnknownProject) {
-			return 2
-		}
-		return 1
-	}
-	if len(selected) == 0 {
-		_, _ = fmt.Fprintln(stderr, "no projects matched")
-		return 0
-	}
-
-	byName := make(map[string]project.Project, len(projects))
-	for _, p := range projects {
-		byName[p.Name] = p
-	}
-	nameWaves := g.TopoWaves(selected)
-	jobWaves := make([][]runner.Job, len(nameWaves))
-	for i, wave := range nameWaves {
-		jobs := make([]runner.Job, len(wave))
-		for j, name := range wave {
-			p := byName[name]
-			jobs[j] = runner.Job{
-				Project: p.Name,
-				RelPath: p.Path,
-				Dir:     p.AbsPath,
+func runCommand(root string) *cli.Command {
+	flags := append(filterFlags(),
+		&cli.StringSliceFlag{Name: "project", Aliases: []string{"p"}, Usage: "explicit project name (repeatable)"},
+		&cli.IntFlag{Name: "parallel", Aliases: []string{"j"}, Value: 1, Usage: "max projects to run concurrently per dependency wave"},
+		&cli.BoolFlag{Name: "keep-going", Usage: "continue after failures"},
+	)
+	return &cli.Command{
+		Name:      string(CommandRun),
+		Usage:     "Run a command across projects in dependency order",
+		ArgsUsage: "-- <command> [args...]",
+		Flags:     flags,
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			cmdArgs := cmd.Args().Slice()
+			if len(cmdArgs) == 0 {
+				return usageErr(errors.New("run: command is required (e.g. workspace run --affected --base main -- mise run test)"))
 			}
-		}
-		jobWaves[i] = jobs
-	}
+			base := cmd.String("base")
+			scope, err := resolveChangeScope(cmd.Bool("modified"), cmd.Bool("affected"), base)
+			if err != nil {
+				return usageErr(fmt.Errorf("run: %w", err))
+			}
+			langs, err := parseLanguages(cmd.StringSlice("lang"))
+			if err != nil {
+				return usageErr(fmt.Errorf("run: %w", err))
+			}
+			parallel := cmd.Int("parallel")
+			if parallel < 1 {
+				return usageErr(errors.New("run: -j/--parallel must be >= 1"))
+			}
 
-	res := runner.Run(ctx, jobWaves, runner.Options{
-		RepoRoot:  root,
-		Command:   cmdArgs,
-		Stdout:    stdout,
-		Stderr:    stderr,
-		Parallel:  parallel,
-		KeepGoing: keepGoing,
-	})
-	return min(res.Failures, 125)
+			projects, err := project.Discover(ctx, root)
+			if err != nil {
+				return &exitError{code: 1, err: fmt.Errorf("run: %w", err)}
+			}
+			g, err := project.BuildGraph(projects)
+			if err != nil {
+				return &exitError{code: 1, err: fmt.Errorf("run: %w", err)}
+			}
+			selected, err := project.Filter(ctx, root, projects, g, project.FilterOptions{
+				Scope:     scope,
+				Base:      base,
+				Head:      cmd.String("head"),
+				Only:      cmd.StringSlice("project"),
+				Languages: langs,
+				Tags:      cmd.StringSlice("tag"),
+			})
+			if err != nil {
+				if errors.Is(err, project.ErrUnknownProject) {
+					return usageErr(fmt.Errorf("run: %w", err))
+				}
+				return &exitError{code: 1, err: fmt.Errorf("run: %w", err)}
+			}
+
+			stderr := cmd.Root().ErrWriter
+			if len(selected) == 0 {
+				_, _ = fmt.Fprintln(stderr, "no projects matched")
+				return nil
+			}
+
+			byName := make(map[string]project.Project, len(projects))
+			for _, p := range projects {
+				byName[p.Name] = p
+			}
+			nameWaves := g.TopoWaves(selected)
+			jobWaves := make([][]runner.Job, len(nameWaves))
+			for i, wave := range nameWaves {
+				jobs := make([]runner.Job, len(wave))
+				for j, name := range wave {
+					p := byName[name]
+					jobs[j] = runner.Job{
+						Project: p.Name,
+						RelPath: p.Path,
+						Dir:     p.AbsPath,
+					}
+				}
+				jobWaves[i] = jobs
+			}
+
+			res := runner.Run(ctx, jobWaves, runner.Options{
+				RepoRoot:  root,
+				Command:   cmdArgs,
+				Stdout:    cmd.Root().Writer,
+				Stderr:    stderr,
+				Parallel:  parallel,
+				KeepGoing: cmd.Bool("keep-going"),
+			})
+			if res.Failures > 0 {
+				return &exitError{code: min(res.Failures, 125)}
+			}
+			return nil
+		},
+	}
 }

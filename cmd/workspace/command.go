@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/urfave/cli/v3"
+
 	"github.com/phcurado/workspace/internal/ecosystem"
 	"github.com/phcurado/workspace/internal/project"
 )
@@ -16,12 +18,10 @@ import (
 type Command string
 
 const (
-	CommandInit    Command = "init"
-	CommandGraph   Command = "graph"
-	CommandList    Command = "list"
-	CommandRun     Command = "run"
-	CommandVersion Command = "version"
-	CommandHelp    Command = "help"
+	CommandInit  Command = "init"
+	CommandGraph Command = "graph"
+	CommandList  Command = "list"
+	CommandRun   Command = "run"
 )
 
 // Format identifies a supported CLI output format.
@@ -34,28 +34,86 @@ const (
 	FormatJSON Format = "json"
 )
 
-type commandMeta struct {
-	name    Command
-	aliases []string
-	summary string
+type exitError struct {
+	code int
+	err  error
 }
 
-var commandSpecs = []commandMeta{
-	{name: CommandInit, summary: "Create a starter workspace.toml at the repository root"},
-	{name: CommandGraph, summary: "Print the project dependency graph"},
-	{name: CommandList, summary: "List projects (names, paths, or JSON)"},
-	{name: CommandRun, summary: "Run a command across projects in dependency order"},
-	{name: CommandVersion, aliases: []string{"--version", "-v"}, summary: "Print the workspace version"},
-	{name: CommandHelp, aliases: []string{"--help", "-h"}, summary: "Show usage information"},
-}
-
-func parseCommand(raw string) (Command, bool) {
-	for _, spec := range commandSpecs {
-		if string(spec.name) == raw || slices.Contains(spec.aliases, raw) {
-			return spec.name, true
-		}
+func (e *exitError) Error() string {
+	if e.err == nil {
+		return ""
 	}
-	return "", false
+	return e.err.Error()
+}
+
+func (e *exitError) Unwrap() error { return e.err }
+
+func usageErr(err error) error { return &exitError{code: 2, err: err} }
+
+func newApp(root string, stdout, stderr io.Writer) *cli.Command {
+	return &cli.Command{
+		Name:                  "workspace",
+		Usage:                 "Manage polyglot monorepos with minimal setup",
+		Version:               version,
+		Writer:                stdout,
+		ErrWriter:             stderr,
+		EnableShellCompletion: true,
+		ExitErrHandler:        func(context.Context, *cli.Command, error) {},
+		CommandNotFound: func(_ context.Context, _ *cli.Command, name string) {
+			_, _ = fmt.Fprintf(stderr, "unknown command: %s\n", name)
+		},
+		Commands: []*cli.Command{
+			initCommand(root),
+			graphCommand(root),
+			listCommand(root),
+			runCommand(root),
+		},
+	}
+}
+
+func execute(ctx context.Context, args []string, root string, stdout, stderr io.Writer) int {
+	app := newApp(root, stdout, stderr)
+	if len(args) == 0 {
+		_ = cli.ShowAppHelp(&cli.Command{
+			Name:      app.Name,
+			Usage:     app.Usage,
+			Version:   app.Version,
+			Writer:    stderr,
+			ErrWriter: stderr,
+			Commands:  app.Commands,
+		})
+		return 2
+	}
+
+	err := app.Run(ctx, append([]string{"workspace"}, args...))
+	if err == nil {
+		// CommandNotFound returns nil error from urfave/cli unless handled; check unknown subcommand.
+		if !isKnownTopLevel(args[0]) {
+			return 2
+		}
+		return 0
+	}
+
+	var exitErr *exitError
+	if errors.As(err, &exitErr) {
+		if exitErr.err != nil {
+			_, _ = fmt.Fprintln(stderr, exitErr.err)
+		}
+		return exitErr.code
+	}
+
+	_, _ = fmt.Fprintln(stderr, err)
+	return 2
+}
+
+func isKnownTopLevel(arg string) bool {
+	switch arg {
+	case string(CommandInit), string(CommandGraph), string(CommandList), string(CommandRun),
+		"help", "-h", "--help", "version", "-v", "--version", "completion":
+		return true
+	default:
+		return false
+	}
 }
 
 func parseFormat(raw string, allowed ...Format) (Format, error) {
@@ -68,6 +126,21 @@ func parseFormat(raw string, allowed ...Format) (Format, error) {
 		names[i] = string(a)
 	}
 	return "", fmt.Errorf("--format must be one of %s (got %q)", strings.Join(names, ", "), raw)
+}
+
+func parseLanguages(raw []string) ([]ecosystem.Language, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	out := make([]ecosystem.Language, len(raw))
+	for i, s := range raw {
+		lang, err := ecosystem.ParseLanguage(s)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = lang
+	}
+	return out, nil
 }
 
 func resolveChangeScope(modified, affected bool, base string) (project.ChangeScope, error) {
@@ -87,65 +160,13 @@ func resolveChangeScope(modified, affected bool, base string) (project.ChangeSco
 	}
 }
 
-type stringListFlag []string
-
-func (s *stringListFlag) String() string { return fmt.Sprint([]string(*s)) }
-func (s *stringListFlag) Set(v string) error {
-	*s = append(*s, v)
-	return nil
-}
-
-type languageListFlag []ecosystem.Language
-
-func (l *languageListFlag) String() string { return fmt.Sprint([]ecosystem.Language(*l)) }
-func (l *languageListFlag) Set(v string) error {
-	lang, err := ecosystem.ParseLanguage(v)
-	if err != nil {
-		return err
+func filterFlags() []cli.Flag {
+	return []cli.Flag{
+		&cli.BoolFlag{Name: "modified", Usage: "only directly modified projects (requires --base)"},
+		&cli.BoolFlag{Name: "affected", Usage: "modified and transitively dependent projects (requires --base)"},
+		&cli.StringFlag{Name: "base", Usage: "git base ref"},
+		&cli.StringFlag{Name: "head", Usage: "git head ref (defaults to working tree)"},
+		&cli.StringSliceFlag{Name: "lang", Usage: "filter by language (repeatable)"},
+		&cli.StringSliceFlag{Name: "tag", Usage: "filter by tag from workspace.toml (repeatable)"},
 	}
-	*l = append(*l, lang)
-	return nil
-}
-
-func execute(ctx context.Context, args []string, root string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
-		writeUsage(stderr)
-		return 2
-	}
-	cmd, ok := parseCommand(args[0])
-	if !ok {
-		_, _ = fmt.Fprintf(stderr, "unknown command: %s\n\n", args[0])
-		writeUsage(stderr)
-		return 2
-	}
-	switch cmd {
-	case CommandInit:
-		return runInit(ctx, args[1:], root, stdout, stderr)
-	case CommandGraph:
-		return runGraph(ctx, args[1:], root, stdout, stderr)
-	case CommandList:
-		return runList(ctx, args[1:], root, stdout, stderr)
-	case CommandRun:
-		return runRun(ctx, args[1:], root, stdout, stderr)
-	case CommandVersion:
-		_, _ = fmt.Fprintln(stdout, version)
-		return 0
-	case CommandHelp:
-		writeUsage(stdout)
-		return 0
-	default:
-		writeUsage(stderr)
-		return 2
-	}
-}
-
-func writeUsage(w io.Writer) {
-	_, _ = fmt.Fprintln(w, "Usage: workspace <command> [flags]\n\nCommands:")
-	for _, spec := range commandSpecs {
-		if spec.name == CommandHelp {
-			continue
-		}
-		_, _ = fmt.Fprintf(w, "  %-9s %s\n", spec.name, spec.summary)
-	}
-	_, _ = fmt.Fprintln(w, "\nRun \"workspace <command> -h\" for command flags.")
 }
