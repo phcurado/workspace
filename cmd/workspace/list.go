@@ -14,6 +14,7 @@ import (
 func listCommand(root string) *cli.Command {
 	flags := append(filterFlags(),
 		&cli.StringFlag{Name: "format", Value: string(FormatName), Usage: "output format: name, path, or json"},
+		&cli.BoolFlag{Name: "quiet", Aliases: []string{"q"}, Usage: "suppress output; exit 0 if at least one project matches, 1 otherwise"},
 	)
 	return &cli.Command{
 		Name:  string(CommandList),
@@ -54,6 +55,13 @@ func listCommand(root string) *cli.Command {
 			})
 			if err != nil {
 				return &exitError{code: 1, err: fmt.Errorf("list: %w", err)}
+			}
+
+			if cmd.Bool("quiet") {
+				if len(selected) == 0 {
+					return &exitError{code: 1}
+				}
+				return nil
 			}
 
 			entries := make([]project.Project, 0, len(selected))

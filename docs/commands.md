@@ -36,15 +36,16 @@ workspace list --lang go --tag deploy --format path
 workspace list --affected --base main --format json
 ```
 
-| Flag         | Description                                                      |
-| ------------ | ---------------------------------------------------------------- |
-| `--modified` | Only directly modified projects (requires `--base`)              |
-| `--affected` | Modified and transitively dependent projects (requires `--base`) |
-| `--base`     | Git base ref                                                     |
-| `--head`     | Git head ref (defaults to working tree)                          |
-| `--lang`     | Filter by language (repeatable)                                  |
-| `--tag`      | Filter by tag from `workspace.toml` (repeatable)                 |
-| `--format`   | Output format: `name` (default), `path`, or `json`               |
+| Flag            | Description                                                          |
+| --------------- | -------------------------------------------------------------------- |
+| `--modified`    | Only directly modified projects (requires `--base`)                  |
+| `--affected`    | Modified and transitively dependent projects (requires `--base`)     |
+| `--base`        | Git base ref                                                         |
+| `--head`        | Git head ref (defaults to working tree)                              |
+| `--lang`        | Filter by language (repeatable)                                      |
+| `--tag`         | Filter by tag from `workspace.toml` (repeatable)                     |
+| `--format`      | Output format: `name` (default), `path`, or `json`                   |
+| `-q`, `--quiet` | Suppress output; exit 0 if at least one project matches, 1 otherwise |
 
 ## `workspace run`
 

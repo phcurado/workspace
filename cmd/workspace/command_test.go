@@ -103,6 +103,19 @@ func TestExecuteList(t *testing.T) {
 	if out.String() != "web\n" {
 		t.Fatalf("list filtered = %q, want %q", out.String(), "web\n")
 	}
+
+	// Quiet mode: 0 when matching, 1 when empty, no stdout.
+	out.Reset()
+	errb.Reset()
+	if code := execute(t.Context(), []string{"list", "-q", "--affected", "--base", "main", "--lang", "go"}, root, &out, &errb); code != 0 {
+		t.Fatalf("list -q matching exit = %d, want 0", code)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("list -q wrote stdout: %q", out.String())
+	}
+	if code := execute(t.Context(), []string{"list", "-q", "--affected", "--base", "main", "--lang", "js"}, root, &out, &errb); code != 1 {
+		t.Fatalf("list -q empty exit = %d, want 1", code)
+	}
 }
 
 func TestExecuteRunOrder(t *testing.T) {
