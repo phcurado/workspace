@@ -23,11 +23,25 @@ jobs:
           fetch-depth: 0
 
       - uses: jdx/mise-action@v5
+        with:
+          cache: true
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+            ~/.cache/dprint
+            ~/.npm
+          key: ci-${{ runner.os }}-${{ hashFiles('mise.toml', 'docs/mise.toml', 'dprint.json', 'go.mod', 'go.sum', 'docs/package-lock.json') }}
+          restore-keys: ci-${{ runner.os }}-
+          save-always: true
 
       - name: Setup workspace
         run: |
           mise trust --all
-          go build -o bin/workspace ./cmd/workspace
+          mise run build
           echo "$PWD/bin" >> "$GITHUB_PATH"
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             echo "WORKSPACE_BASE=origin/${{ github.base_ref }}" >> "$GITHUB_ENV"

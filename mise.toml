@@ -5,6 +5,8 @@ dprint = "0.55.1"
 
 [tasks.build]
 description = "Build the workspace binary"
+sources = ["cmd/**/*.go", "internal/**/*.go", "go.mod", "go.sum"]
+outputs = ["bin/workspace"]
 run = "go build -o bin/workspace ./cmd/workspace"
 
 [tasks.install]

@@ -7,6 +7,8 @@ run = "npm install && npm run dev"
 
 [tasks.build]
 description = "Build the VitePress documentation site"
+sources = ["*.md", ".vitepress/config.mts", "public/**", "package.json", "package-lock.json"]
+outputs = [".vitepress/dist/index.html"]
 run = "npm ci && npm run build"
 
 [tasks.ci]
