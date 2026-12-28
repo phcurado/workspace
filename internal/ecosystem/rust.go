@@ -6,6 +6,14 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
+// Rust detects Cargo crates via Cargo.toml (skipping virtual workspace manifests)
+// and infers local path and workspace dependencies.
+var Rust = Ecosystem{
+	Name:         "rust",
+	Detect:       detectRust,
+	Dependencies: depsRust,
+}
+
 type cargoManifest struct {
 	Package struct {
 		Name string `toml:"name"`
@@ -38,7 +46,7 @@ func detectRust(dir string) (Meta, bool, error) {
 	return Meta{ID: m.Package.Name}, true, nil
 }
 
-func rustDeps(p Target, repo Repo) ([]string, error) {
+func depsRust(p Target, repo Repo) ([]string, error) {
 	data, ok, err := readOptional(filepath.Join(p.Dir, "Cargo.toml"))
 	if err != nil || !ok {
 		return nil, err
@@ -49,7 +57,7 @@ func rustDeps(p Target, repo Repo) ([]string, error) {
 	}
 
 	wsDeps := loadRootCargoWorkspaceDeps(repo.Root)
-	rustIDs := repo.ByID[LangRust]
+	rustIDs := repo.ByID["rust"]
 	deps := newDepSet(p.Name)
 
 	inspect := func(table map[string]any) {

@@ -7,7 +7,6 @@ import (
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/phcurado/workspace/internal/ecosystem"
 	"github.com/phcurado/workspace/internal/graph"
 	"github.com/phcurado/workspace/internal/project"
 	"github.com/phcurado/workspace/internal/render"
@@ -54,12 +53,12 @@ func graphCommand(root string) *cli.Command {
 			switch format {
 			case FormatJSON:
 				type jsonNode struct {
-					Name      string               `json:"name"`
-					Path      string               `json:"path"`
-					Languages []ecosystem.Language `json:"languages"`
-					Deps      []string             `json:"deps"`
-					Tags      []string             `json:"tags,omitempty"`
-					Status    graph.ChangeStatus   `json:"status,omitempty"`
+					Name      string             `json:"name"`
+					Path      string             `json:"path"`
+					Languages []string           `json:"languages"`
+					Deps      []string           `json:"deps"`
+					Tags      []string           `json:"tags,omitempty"`
+					Status    graph.ChangeStatus `json:"status,omitempty"`
 				}
 				out := make([]jsonNode, len(projects))
 				for i, p := range projects {

@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/phcurado/workspace/internal/ecosystem"
 	"github.com/phcurado/workspace/internal/project"
 )
 
@@ -48,14 +47,14 @@ func TestDiscoverPolyglotZeroSetup(t *testing.T) {
 
 	cases := []struct {
 		name  string
-		langs []ecosystem.Language
+		langs []string
 		deps  []string
 	}{
-		{"api", []ecosystem.Language{ecosystem.LangGo}, []string{"core"}},
-		{"core", []ecosystem.Language{ecosystem.LangGo}, []string{}},
-		{"platform", []ecosystem.Language{ecosystem.LangGo, ecosystem.LangJS}, []string{"core", "ui"}},
-		{"ui", []ecosystem.Language{ecosystem.LangJS}, []string{}},
-		{"k3s", []ecosystem.Language{}, []string{"platform"}},
+		{"api", []string{"go"}, []string{"core"}},
+		{"core", []string{"go"}, []string{}},
+		{"platform", []string{"go", "js"}, []string{"core", "ui"}},
+		{"ui", []string{"js"}, []string{}},
+		{"k3s", []string{}, []string{"platform"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

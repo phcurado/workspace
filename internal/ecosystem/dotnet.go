@@ -7,6 +7,14 @@ import (
 	"strings"
 )
 
+// DotNet detects .NET (C#/F#) projects via *.csproj / *.fsproj and infers
+// dependencies from <ProjectReference Include="..." /> elements.
+var DotNet = Ecosystem{
+	Name:         "dotnet",
+	Detect:       detectDotNet,
+	Dependencies: depsDotNet,
+}
+
 type msbuildProject struct {
 	ItemGroups []struct {
 		ProjectReferences []struct {
@@ -41,7 +49,7 @@ func detectDotNet(dir string) (Meta, bool, error) {
 	return Meta{ID: id}, true, nil
 }
 
-func dotNetDeps(p Target, repo Repo) ([]string, error) {
+func depsDotNet(p Target, repo Repo) ([]string, error) {
 	file, ok, err := findDotNetProject(p.Dir)
 	if err != nil || !ok {
 		return nil, err

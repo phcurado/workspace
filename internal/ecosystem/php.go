@@ -5,6 +5,13 @@ import (
 	"path/filepath"
 )
 
+// PHP detects Composer projects via composer.json and infers local path repositories.
+var PHP = Ecosystem{
+	Name:         "php",
+	Detect:       detectPHP,
+	Dependencies: depsPHP,
+}
+
 type composerManifest struct {
 	Name         string          `json:"name"`
 	Repositories json.RawMessage `json:"repositories"`
@@ -27,7 +34,7 @@ func detectPHP(dir string) (Meta, bool, error) {
 	return Meta{ID: m.Name}, true, nil
 }
 
-func phpDeps(p Target, repo Repo) ([]string, error) {
+func depsPHP(p Target, repo Repo) ([]string, error) {
 	data, ok, err := readOptional(filepath.Join(p.Dir, "composer.json"))
 	if err != nil || !ok {
 		return nil, err

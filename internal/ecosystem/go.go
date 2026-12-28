@@ -6,6 +6,14 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
+// Go detects Go modules via go.mod and infers in-repo dependencies from local
+// replace directives and require entries matching another module in the repo.
+var Go = Ecosystem{
+	Name:         "go",
+	Detect:       detectGo,
+	Dependencies: depsGo,
+}
+
 func detectGo(dir string) (Meta, bool, error) {
 	path := filepath.Join(dir, "go.mod")
 	data, ok, err := readOptional(path)
@@ -23,7 +31,7 @@ func detectGo(dir string) (Meta, bool, error) {
 	return Meta{ID: id}, true, nil
 }
 
-func goDeps(p Target, repo Repo) ([]string, error) {
+func depsGo(p Target, repo Repo) ([]string, error) {
 	path := filepath.Join(p.Dir, "go.mod")
 	data, ok, err := readOptional(path)
 	if err != nil || !ok {
@@ -41,7 +49,7 @@ func goDeps(p Target, repo Repo) ([]string, error) {
 			deps.addPath(p.Dir, np, repo)
 		}
 	}
-	goIDs := repo.ByID[LangGo]
+	goIDs := repo.ByID["go"]
 	for _, req := range mf.Require {
 		deps.add(goIDs[req.Mod.Path])
 	}

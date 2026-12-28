@@ -6,6 +6,14 @@ import (
 	"strings"
 )
 
+// JS detects JavaScript/TypeScript projects via package.json and infers
+// workspace:, file:, link:, and portal: dependencies.
+var JS = Ecosystem{
+	Name:         "js",
+	Detect:       detectJS,
+	Dependencies: depsJS,
+}
+
 type packageJSON struct {
 	Name                 string            `json:"name"`
 	Dependencies         map[string]string `json:"dependencies"`
@@ -26,7 +34,7 @@ func detectJS(dir string) (Meta, bool, error) {
 	return Meta{ID: pkg.Name}, true, nil
 }
 
-func jsDeps(p Target, repo Repo) ([]string, error) {
+func depsJS(p Target, repo Repo) ([]string, error) {
 	data, ok, err := readOptional(filepath.Join(p.Dir, "package.json"))
 	if err != nil || !ok {
 		return nil, err
@@ -36,7 +44,7 @@ func jsDeps(p Target, repo Repo) ([]string, error) {
 		return nil, err
 	}
 
-	jsIDs := repo.ByID[LangJS]
+	jsIDs := repo.ByID["js"]
 	byProjectName := make(map[string]string, len(repo.Projects))
 	for _, t := range repo.Projects {
 		byProjectName[t.Name] = t.Name

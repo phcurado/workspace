@@ -21,22 +21,22 @@ func writeManifest(t *testing.T, root, rel, content string) {
 	}
 }
 
-func TestParseLanguageValid(t *testing.T) {
+func TestValidateLanguageValid(t *testing.T) {
 	for _, eco := range ecosystem.Default() {
-		t.Run(string(eco.Language()), func(t *testing.T) {
-			got, err := ecosystem.ParseLanguage(string(eco.Language()))
+		t.Run(eco.Name, func(t *testing.T) {
+			got, err := ecosystem.ValidateLanguage(eco.Name)
 			if err != nil {
-				t.Fatalf("ParseLanguage(%q): %v", eco.Language(), err)
+				t.Fatalf("ValidateLanguage(%q): %v", eco.Name, err)
 			}
-			if got != eco.Language() {
-				t.Errorf("got %q, want %q", got, eco.Language())
+			if got != eco.Name {
+				t.Errorf("got %q, want %q", got, eco.Name)
 			}
 		})
 	}
 }
 
-func TestParseLanguageInvalid(t *testing.T) {
-	_, err := ecosystem.ParseLanguage("cobol")
+func TestValidateLanguageInvalid(t *testing.T) {
+	_, err := ecosystem.ValidateLanguage("cobol")
 	if !errors.Is(err, ecosystem.ErrUnknownLanguage) {
 		t.Fatalf("expected ErrUnknownLanguage, got %v", err)
 	}
@@ -48,77 +48,77 @@ func TestAllEcosystemsDetectAndInferDeps(t *testing.T) {
 	writeManifest(t, root, "Cargo.toml", "[workspace]\nmembers = [\"rust/*\"]\n[workspace.dependencies]\ncrate-lib = { path = \"rust/lib\" }\n")
 
 	cases := []struct {
-		lang       ecosystem.Language
+		eco        ecosystem.Ecosystem
 		libFile    string
 		libContent string
 		appFile    string
 		appContent string
 	}{
 		{
-			lang:       ecosystem.LangGo,
+			eco:        ecosystem.Go,
 			libFile:    "go/lib/go.mod",
 			libContent: "module example.com/lib\n\ngo 1.25\n",
 			appFile:    "go/app/go.mod",
 			appContent: "module example.com/app\n\ngo 1.25\n\nrequire example.com/lib v0.0.0\n",
 		},
 		{
-			lang:       ecosystem.LangJS,
+			eco:        ecosystem.JS,
 			libFile:    "js/lib/package.json",
 			libContent: `{"name":"@org/lib"}`,
 			appFile:    "js/app/package.json",
 			appContent: `{"name":"@org/app","dependencies":{"@org/lib":"workspace:*"}}`,
 		},
 		{
-			lang:       ecosystem.LangRust,
+			eco:        ecosystem.Rust,
 			libFile:    "rust/lib/Cargo.toml",
 			libContent: "[package]\nname = \"crate-lib\"\nversion = \"0.1.0\"\n",
 			appFile:    "rust/app/Cargo.toml",
 			appContent: "[package]\nname = \"crate-app\"\nversion = \"0.1.0\"\n\n[dependencies]\ncrate-lib = { workspace = true }\n",
 		},
 		{
-			lang:       ecosystem.LangPython,
+			eco:        ecosystem.Python,
 			libFile:    "python/lib/pyproject.toml",
 			libContent: "[project]\nname = \"py_lib\"\n",
 			appFile:    "python/app/pyproject.toml",
 			appContent: "[project]\nname = \"py-app\"\n\n[tool.uv.sources]\npy-lib = { workspace = true }\n",
 		},
 		{
-			lang:       ecosystem.LangElixir,
+			eco:        ecosystem.Elixir,
 			libFile:    "elixir/lib/mix.exs",
 			libContent: "defmodule Lib.MixProject do\n  def project, do: [app: :ex_lib]\nend\n",
 			appFile:    "elixir/app/mix.exs",
 			appContent: "defmodule App.MixProject do\n  def project, do: [app: :ex_app]\n  def deps, do: [{:ex_lib, path: \"../lib\"}]\nend\n",
 		},
 		{
-			lang:       ecosystem.LangRuby,
+			eco:        ecosystem.Ruby,
 			libFile:    "ruby/lib/Gemfile",
 			libContent: "source 'https://rubygems.org'\n",
 			appFile:    "ruby/app/Gemfile",
 			appContent: "gem 'my_lib', path: '../lib'\n",
 		},
 		{
-			lang:       ecosystem.LangPHP,
+			eco:        ecosystem.PHP,
 			libFile:    "php/lib/composer.json",
 			libContent: `{"name":"org/lib"}`,
 			appFile:    "php/app/composer.json",
 			appContent: `{"name":"org/app","repositories":[{"type":"path","url":"../lib"}]}`,
 		},
 		{
-			lang:       ecosystem.LangDart,
+			eco:        ecosystem.Dart,
 			libFile:    "dart/lib/pubspec.yaml",
 			libContent: "name: dart_lib\n",
 			appFile:    "dart/app/pubspec.yaml",
 			appContent: "name: dart_app\ndependencies:\n  dart_lib:\n    path: ../lib\n",
 		},
 		{
-			lang:       ecosystem.LangDotNet,
+			eco:        ecosystem.DotNet,
 			libFile:    "dotnet/lib/Lib.csproj",
 			libContent: `<Project Sdk="Microsoft.NET.Sdk"></Project>`,
 			appFile:    "dotnet/app/App.csproj",
 			appContent: `<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><ProjectReference Include="..\lib\Lib.csproj" /></ItemGroup></Project>`,
 		},
 		{
-			lang:       ecosystem.LangZig,
+			eco:        ecosystem.Zig,
 			libFile:    "zig/lib/build.zig.zon",
 			libContent: `.{ .name = .zig_lib, .version = "0.1.0" }`,
 			appFile:    "zig/app/build.zig.zon",
@@ -127,37 +127,89 @@ func TestAllEcosystemsDetectAndInferDeps(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		t.Run(string(tc.lang), func(t *testing.T) {
-			eco, ok := ecosystem.Lookup(tc.lang)
-			if !ok {
-				t.Fatalf("Lookup(%q) not found", tc.lang)
-			}
+		t.Run(tc.eco.Name, func(t *testing.T) {
 			writeManifest(t, root, tc.libFile, tc.libContent)
 			writeManifest(t, root, tc.appFile, tc.appContent)
 
 			libDir := filepath.Dir(filepath.Join(root, filepath.FromSlash(tc.libFile)))
 			appDir := filepath.Dir(filepath.Join(root, filepath.FromSlash(tc.appFile)))
 
-			libMeta, ok, err := eco.Detect(libDir)
+			libMeta, ok, err := tc.eco.Detect(libDir)
 			if err != nil || !ok {
 				t.Fatalf("Detect(%s): ok=%v err=%v", libDir, ok, err)
 			}
-			appMeta, ok, err := eco.Detect(appDir)
+			appMeta, ok, err := tc.eco.Detect(appDir)
 			if err != nil || !ok {
 				t.Fatalf("Detect(%s): ok=%v err=%v", appDir, ok, err)
 			}
 
 			targets := []ecosystem.Target{
-				{Name: "lib", Dir: libDir, Meta: map[ecosystem.Language]ecosystem.Meta{tc.lang: libMeta}},
-				{Name: "app", Dir: appDir, Meta: map[ecosystem.Language]ecosystem.Meta{tc.lang: appMeta}},
+				{Name: "lib", Dir: libDir, Meta: map[string]ecosystem.Meta{tc.eco.Name: libMeta}},
+				{Name: "app", Dir: appDir, Meta: map[string]ecosystem.Meta{tc.eco.Name: appMeta}},
 			}
 			repo := ecosystem.NewRepo(root, targets)
-			deps, err := eco.Dependencies(targets[1], repo)
+			deps, err := tc.eco.Dependencies(targets[1], repo)
 			if err != nil {
 				t.Fatalf("Dependencies: %v", err)
 			}
 			if !reflect.DeepEqual(deps, []string{"lib"}) {
 				t.Errorf("deps = %v, want [lib]", deps)
+			}
+		})
+	}
+}
+
+func TestCommentedDepsIgnored(t *testing.T) {
+	root := t.TempDir()
+
+	cases := []struct {
+		eco        ecosystem.Ecosystem
+		libFile    string
+		appFile    string
+		appContent string
+	}{
+		{
+			eco:        ecosystem.Elixir,
+			libFile:    "ex/lib/mix.exs",
+			appFile:    "ex/app/mix.exs",
+			appContent: "defmodule App.MixProject do\n  # {:lib, path: \"../lib\"}\nend\n",
+		},
+		{
+			eco:        ecosystem.Ruby,
+			libFile:    "rb/lib/Gemfile",
+			appFile:    "rb/app/Gemfile",
+			appContent: "# gem 'lib', path: '../lib'\n",
+		},
+		{
+			eco:        ecosystem.Zig,
+			libFile:    "zg/lib/build.zig.zon",
+			appFile:    "zg/app/build.zig.zon",
+			appContent: ".{ .name = .app, // .lib = .{ .path = \"../lib\" }\n}\n",
+		},
+		{
+			eco:        ecosystem.Dart,
+			libFile:    "dt/lib/pubspec.yaml",
+			appFile:    "dt/app/pubspec.yaml",
+			appContent: "name: app\n# dependencies:\n#   lib:\n#     path: ../lib\n",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.eco.Name, func(t *testing.T) {
+			writeManifest(t, root, tc.libFile, "name: lib\n")
+			writeManifest(t, root, tc.appFile, tc.appContent)
+			libDir := filepath.Dir(filepath.Join(root, filepath.FromSlash(tc.libFile)))
+			appDir := filepath.Dir(filepath.Join(root, filepath.FromSlash(tc.appFile)))
+			targets := []ecosystem.Target{
+				{Name: "lib", Dir: libDir},
+				{Name: "app", Dir: appDir},
+			}
+			deps, err := tc.eco.Dependencies(targets[1], ecosystem.NewRepo(root, targets))
+			if err != nil {
+				t.Fatalf("Dependencies: %v", err)
+			}
+			if len(deps) != 0 {
+				t.Errorf("expected commented dep to be ignored, got %v", deps)
 			}
 		})
 	}

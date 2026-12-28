@@ -1,17 +1,12 @@
 package ecosystem
 
-import (
-	"path/filepath"
-	"regexp"
+import "regexp"
+
+// Ruby detects Bundler projects via Gemfile and infers local path dependencies.
+var Ruby = pathManifest(
+	"ruby",
+	"Gemfile",
+	"#",
+	nil,
+	regexp.MustCompile(`(?:path:|(?::path\s*=>))\s*["']([^"']+)["']`),
 )
-
-var rubyPathDepRe = regexp.MustCompile(`(?:path:|(?::path\s*=>))\s*["']([^"']+)["']`)
-
-func detectRuby(dir string) (Meta, bool, error) {
-	_, ok, err := readOptional(filepath.Join(dir, "Gemfile"))
-	return Meta{}, ok, err
-}
-
-func rubyDeps(p Target, repo Repo) ([]string, error) {
-	return pathDepsFromRegex(filepath.Join(p.Dir, "Gemfile"), rubyPathDepRe, p, repo)
-}

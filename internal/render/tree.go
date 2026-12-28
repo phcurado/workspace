@@ -7,14 +7,13 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/phcurado/workspace/internal/ecosystem"
 	"github.com/phcurado/workspace/internal/graph"
 )
 
 // Node is a project entry to render in the dependency tree.
 type Node struct {
 	Name      string
-	Languages []ecosystem.Language
+	Languages []string
 	Deps      []string
 	Status    graph.ChangeStatus
 }
@@ -92,12 +91,7 @@ func writeNode(
 	b.WriteString(n.Name)
 	if len(n.Languages) > 0 {
 		b.WriteString(" (")
-		for i, lang := range n.Languages {
-			if i > 0 {
-				b.WriteString(", ")
-			}
-			b.WriteString(string(lang))
-		}
+		b.WriteString(strings.Join(n.Languages, ", "))
 		b.WriteString(")")
 	}
 	_, _ = fmt.Fprintln(w, b.String())

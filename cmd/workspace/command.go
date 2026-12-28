@@ -128,13 +128,13 @@ func parseFormat(raw string, allowed ...Format) (Format, error) {
 	return "", fmt.Errorf("--format must be one of %s (got %q)", strings.Join(names, ", "), raw)
 }
 
-func parseLanguages(raw []string) ([]ecosystem.Language, error) {
+func parseLanguages(raw []string) ([]string, error) {
 	if len(raw) == 0 {
 		return nil, nil
 	}
-	out := make([]ecosystem.Language, len(raw))
+	out := make([]string, len(raw))
 	for i, s := range raw {
-		lang, err := ecosystem.ParseLanguage(s)
+		lang, err := ecosystem.ValidateLanguage(s)
 		if err != nil {
 			return nil, err
 		}

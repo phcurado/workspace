@@ -8,6 +8,14 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
+// Python detects Python projects via pyproject.toml and infers uv, Poetry,
+// and PEP 621 file:// local dependencies.
+var Python = Ecosystem{
+	Name:         "python",
+	Detect:       detectPython,
+	Dependencies: depsPython,
+}
+
 var pep503SepRe = regexp.MustCompile(`[-_.]+`)
 
 func normalizePythonName(name string) string {
@@ -49,7 +57,7 @@ func detectPython(dir string) (Meta, bool, error) {
 	return Meta{ID: normalizePythonName(name)}, true, nil
 }
 
-func pythonDeps(p Target, repo Repo) ([]string, error) {
+func depsPython(p Target, repo Repo) ([]string, error) {
 	data, ok, err := readOptional(filepath.Join(p.Dir, "pyproject.toml"))
 	if err != nil || !ok {
 		return nil, err
@@ -59,7 +67,7 @@ func pythonDeps(p Target, repo Repo) ([]string, error) {
 		return nil, err
 	}
 
-	pyIDs := repo.ByID[LangPython]
+	pyIDs := repo.ByID["python"]
 	deps := newDepSet(p.Name)
 
 	inspectUV := func(depKey string, item map[string]any) {
