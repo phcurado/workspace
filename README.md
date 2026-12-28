@@ -6,6 +6,7 @@
 
 **Manage monorepos across languages with minimal setup**
 
+**[Docs](https://phcurado.github.io/workspace/) &nbsp;&nbsp;•&nbsp;&nbsp;**
 **[Quick start](#quick-start) &nbsp;&nbsp;•&nbsp;&nbsp;**
 **[Commands](#commands) &nbsp;&nbsp;•&nbsp;&nbsp;**
 **[Configuration](#configuration) &nbsp;&nbsp;•&nbsp;&nbsp;**

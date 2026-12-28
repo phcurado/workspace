@@ -1,0 +1,10 @@
+[tools]
+node = "24"
+
+[tasks.dev]
+description = "Run the VitePress documentation site locally"
+run = "npm install && npm run dev"
+
+[tasks.build]
+description = "Build the VitePress documentation site"
+run = "npm ci && npm run build"

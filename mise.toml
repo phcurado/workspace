@@ -47,3 +47,11 @@ depends = ["fmt:go", "fmt:docs"]
 [tasks.tidy]
 description = "Tidy go.mod and go.sum"
 run = "go mod tidy"
+
+[tasks."docs:dev"]
+description = "Run the VitePress documentation site locally"
+run = "mise -C docs run dev"
+
+[tasks."docs:build"]
+description = "Build the VitePress documentation site"
+run = "mise -C docs run build"
