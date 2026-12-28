@@ -41,11 +41,7 @@ func runCommand(root string) *cli.Command {
 				return usageErr(errors.New("run: -j/--parallel must be >= 1"))
 			}
 
-			projects, err := project.Discover(ctx, root)
-			if err != nil {
-				return &exitError{code: 1, err: fmt.Errorf("run: %w", err)}
-			}
-			g, err := project.BuildGraph(projects)
+			projects, g, err := project.Load(ctx, root)
 			if err != nil {
 				return &exitError{code: 1, err: fmt.Errorf("run: %w", err)}
 			}

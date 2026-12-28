@@ -50,8 +50,9 @@ func (e *exitError) Unwrap() error { return e.err }
 
 func usageErr(err error) error { return &exitError{code: 2, err: err} }
 
-func newApp(root string, stdout, stderr io.Writer) *cli.Command {
-	return &cli.Command{
+func execute(ctx context.Context, args []string, root string, stdout, stderr io.Writer) int {
+	notFound := false
+	app := &cli.Command{
 		Name:                  "workspace",
 		Usage:                 "Manage polyglot monorepos with minimal setup",
 		Version:               version,
@@ -60,6 +61,7 @@ func newApp(root string, stdout, stderr io.Writer) *cli.Command {
 		EnableShellCompletion: true,
 		ExitErrHandler:        func(context.Context, *cli.Command, error) {},
 		CommandNotFound: func(_ context.Context, _ *cli.Command, name string) {
+			notFound = true
 			_, _ = fmt.Fprintf(stderr, "unknown command: %s\n", name)
 		},
 		Commands: []*cli.Command{
@@ -69,26 +71,16 @@ func newApp(root string, stdout, stderr io.Writer) *cli.Command {
 			runCommand(root),
 		},
 	}
-}
 
-func execute(ctx context.Context, args []string, root string, stdout, stderr io.Writer) int {
-	app := newApp(root, stdout, stderr)
 	if len(args) == 0 {
-		_ = cli.ShowAppHelp(&cli.Command{
-			Name:      app.Name,
-			Usage:     app.Usage,
-			Version:   app.Version,
-			Writer:    stderr,
-			ErrWriter: stderr,
-			Commands:  app.Commands,
-		})
+		app.Writer = stderr
+		_ = cli.ShowAppHelp(app)
 		return 2
 	}
 
 	err := app.Run(ctx, append([]string{"workspace"}, args...))
 	if err == nil {
-		// CommandNotFound returns nil error from urfave/cli unless handled; check unknown subcommand.
-		if !isKnownTopLevel(args[0]) {
+		if notFound {
 			return 2
 		}
 		return 0
@@ -104,16 +96,6 @@ func execute(ctx context.Context, args []string, root string, stdout, stderr io.
 
 	_, _ = fmt.Fprintln(stderr, err)
 	return 2
-}
-
-func isKnownTopLevel(arg string) bool {
-	switch arg {
-	case string(CommandInit), string(CommandGraph), string(CommandList), string(CommandRun),
-		"help", "-h", "--help", "version", "-v", "--version", "completion":
-		return true
-	default:
-		return false
-	}
 }
 
 func parseFormat(raw string, allowed ...Format) (Format, error) {
@@ -148,7 +130,7 @@ func resolveChangeScope(modified, affected bool, base string) (project.ChangeSco
 		return "", errors.New("--modified and --affected cannot be combined")
 	}
 	if (modified || affected) && base == "" {
-		return "", errors.New("--modified and --affected require --base")
+		return "", errors.New("--modified and --affected require --base (or WORKSPACE_BASE)")
 	}
 	switch {
 	case affected:
@@ -160,13 +142,26 @@ func resolveChangeScope(modified, affected bool, base string) (project.ChangeSco
 	}
 }
 
-func filterFlags() []cli.Flag {
+func refFlags() []cli.Flag {
 	return []cli.Flag{
-		&cli.BoolFlag{Name: "modified", Usage: "only directly modified projects (requires --base)"},
-		&cli.BoolFlag{Name: "affected", Usage: "modified and transitively dependent projects (requires --base)"},
-		&cli.StringFlag{Name: "base", Usage: "git base ref"},
-		&cli.StringFlag{Name: "head", Usage: "git head ref (defaults to working tree)"},
+		&cli.StringFlag{
+			Name:    "base",
+			Usage:   "git base ref",
+			Sources: cli.EnvVars("WORKSPACE_BASE"),
+		},
+		&cli.StringFlag{
+			Name:    "head",
+			Usage:   "git head ref (defaults to working tree)",
+			Sources: cli.EnvVars("WORKSPACE_HEAD"),
+		},
+	}
+}
+
+func filterFlags() []cli.Flag {
+	return append([]cli.Flag{
+		&cli.BoolFlag{Name: "modified", Aliases: []string{"m"}, Usage: "only directly modified projects (requires --base)"},
+		&cli.BoolFlag{Name: "affected", Aliases: []string{"a"}, Usage: "modified and transitively dependent projects (requires --base)"},
 		&cli.StringSliceFlag{Name: "lang", Usage: "filter by language (repeatable)"},
 		&cli.StringSliceFlag{Name: "tag", Usage: "filter by tag from workspace.toml (repeatable)"},
-	}
+	}, refFlags()...)
 }

@@ -13,14 +13,13 @@ import (
 )
 
 func graphCommand(root string) *cli.Command {
+	flags := append(refFlags(),
+		&cli.StringFlag{Name: "format", Value: string(FormatTree), Usage: "output format: tree or json"},
+	)
 	return &cli.Command{
 		Name:  string(CommandGraph),
 		Usage: "Print the project dependency graph",
-		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "base", Usage: "git base ref; when set, projects are annotated with change status"},
-			&cli.StringFlag{Name: "head", Usage: "git head ref (defaults to working tree)"},
-			&cli.StringFlag{Name: "format", Value: string(FormatTree), Usage: "output format: tree or json"},
-		},
+		Flags: flags,
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() > 0 {
 				return usageErr(fmt.Errorf("graph: unexpected arguments: %v", cmd.Args().Slice()))
@@ -30,11 +29,7 @@ func graphCommand(root string) *cli.Command {
 				return usageErr(fmt.Errorf("graph: %w", err))
 			}
 
-			projects, err := project.Discover(ctx, root)
-			if err != nil {
-				return &exitError{code: 1, err: fmt.Errorf("graph: %w", err)}
-			}
-			g, err := project.BuildGraph(projects)
+			projects, g, err := project.Load(ctx, root)
 			if err != nil {
 				return &exitError{code: 1, err: fmt.Errorf("graph: %w", err)}
 			}

@@ -14,7 +14,7 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     outputs:
-      docs: ${{ steps.docs.outputs.affected }}
+      projects: ${{ steps.affected.outputs.projects }}
     env:
       GORACE: atexit_sleep_ms=0
     steps:
@@ -24,43 +24,38 @@ jobs:
 
       - uses: jdx/mise-action@v5
 
-      - run: mise trust --all
-
-      - id: base
-        name: Resolve base ref
+      - name: Setup workspace
         run: |
+          mise trust --all
+          go build -o bin/workspace ./cmd/workspace
+          echo "$PWD/bin" >> "$GITHUB_PATH"
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
+            echo "WORKSPACE_BASE=origin/${{ github.base_ref }}" >> "$GITHUB_ENV"
           else
-            echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
+            echo "WORKSPACE_BASE=HEAD~1" >> "$GITHUB_ENV"
           fi
 
-      - name: Show affected projects
-        run: go run ./cmd/workspace graph --base "${{ steps.base.outputs.ref }}"
-
-      - name: Setup
-        run: go run ./cmd/workspace run --affected --base "${{ steps.base.outputs.ref }}" -- mise install -y
-
-      - name: Check
-        run: go run ./cmd/workspace run --affected --base "${{ steps.base.outputs.ref }}" -- mise run ci
-
-      - id: docs
-        name: Check if docs affected
-        if: github.ref == 'refs/heads/main'
+      - id: affected
+        name: Show affected projects
         run: |
-          if go run ./cmd/workspace list -q --affected --base "${{ steps.base.outputs.ref }}" --tag docs; then
-            echo "affected=true" >> "$GITHUB_OUTPUT"
-          fi
+          workspace graph
+          echo "projects=$(workspace list -a --format json)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup affected projects
+        run: workspace run -a -- mise install -y
+
+      - name: Check affected projects
+        run: workspace run -a -- mise run ci
 
       - name: Upload docs artifact
-        if: steps.docs.outputs.affected == 'true'
+        if: github.ref == 'refs/heads/main' && contains(fromJSON(steps.affected.outputs.projects).*.name, 'docs')
         uses: actions/upload-pages-artifact@v3
         with:
           path: docs/.vitepress/dist
 
   deploy-docs:
     needs: ci
-    if: needs.ci.outputs.docs == 'true'
+    if: github.ref == 'refs/heads/main' && contains(fromJSON(needs.ci.outputs.projects).*.name, 'docs')
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

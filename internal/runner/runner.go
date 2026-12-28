@@ -83,18 +83,21 @@ func runSerial(ctx context.Context, waves [][]Job, opts Options, stdout, stderr 
 
 func runParallel(ctx context.Context, waves [][]Job, opts Options, stdout, stderr io.Writer, parallel int) Result {
 	cmdStr := strings.Join(opts.Command, " ")
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
 	var outMu sync.Mutex
 	var failures atomic.Int64
 	var stop atomic.Bool
 
 	for _, wave := range waves {
-		if stop.Load() || ctx.Err() != nil {
+		if stop.Load() || runCtx.Err() != nil {
 			break
 		}
 		sem := make(chan struct{}, parallel)
 		var wg sync.WaitGroup
 		for _, job := range wave {
-			if stop.Load() || ctx.Err() != nil {
+			if stop.Load() || runCtx.Err() != nil {
 				break
 			}
 			wg.Add(1)
@@ -102,7 +105,7 @@ func runParallel(ctx context.Context, waves [][]Job, opts Options, stdout, stder
 			go func(j Job) {
 				defer wg.Done()
 				defer func() { <-sem }()
-				if stop.Load() || ctx.Err() != nil {
+				if stop.Load() || runCtx.Err() != nil {
 					return
 				}
 				outMu.Lock()
@@ -111,7 +114,7 @@ func runParallel(ctx context.Context, waves [][]Job, opts Options, stdout, stder
 
 				pwOut := newPrefixWriter(&outMu, stdout, "["+j.Project+"] ")
 				pwErr := newPrefixWriter(&outMu, stderr, "["+j.Project+"] ")
-				cmd := buildCmd(ctx, j, opts)
+				cmd := buildCmd(runCtx, j, opts)
 				cmd.Stdout = pwOut
 				cmd.Stderr = pwErr
 				err := cmd.Run()
@@ -125,6 +128,7 @@ func runParallel(ctx context.Context, waves [][]Job, opts Options, stdout, stder
 					outMu.Unlock()
 					if !opts.KeepGoing {
 						stop.Store(true)
+						cancel()
 					}
 				}
 			}(job)

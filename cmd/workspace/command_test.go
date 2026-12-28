@@ -130,6 +130,28 @@ func TestExecuteRunOrder(t *testing.T) {
 	}
 }
 
+func TestExecuteWorkspaceBaseEnvAndShortFlags(t *testing.T) {
+	root := setupMonorepo(t)
+	t.Setenv("WORKSPACE_BASE", "main")
+
+	var out, errb bytes.Buffer
+	if code := execute(t.Context(), []string{"list", "-a"}, root, &out, &errb); code != 0 {
+		t.Fatalf("list -a exit %d: %s", code, errb.String())
+	}
+	if out.String() != "api\ncore\n" {
+		t.Fatalf("list -a = %q, want %q", out.String(), "api\ncore\n")
+	}
+
+	out.Reset()
+	errb.Reset()
+	if code := execute(t.Context(), []string{"list", "-m"}, root, &out, &errb); code != 0 {
+		t.Fatalf("list -m exit %d: %s", code, errb.String())
+	}
+	if out.String() != "core\n" {
+		t.Fatalf("list -m = %q, want %q", out.String(), "core\n")
+	}
+}
+
 func TestExecuteRejectsInvalidInputs(t *testing.T) {
 	root := t.TempDir()
 	cases := []struct {

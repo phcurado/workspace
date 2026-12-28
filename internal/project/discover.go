@@ -297,6 +297,19 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 	return projects, nil
 }
 
+// Load discovers all projects under root and builds their dependency graph.
+func Load(ctx context.Context, root string) ([]Project, *graph.Graph, error) {
+	projects, err := Discover(ctx, root)
+	if err != nil {
+		return nil, nil, err
+	}
+	g, err := BuildGraph(projects)
+	if err != nil {
+		return nil, nil, err
+	}
+	return projects, g, nil
+}
+
 // BuildGraph constructs the dependency DAG for projects.
 func BuildGraph(projects []Project) (*graph.Graph, error) {
 	names := make([]string, len(projects))

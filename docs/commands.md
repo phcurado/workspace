@@ -19,11 +19,11 @@ workspace graph --base main
 workspace graph --base origin/main --head HEAD --format json
 ```
 
-| Flag       | Description                                                     |
-| ---------- | --------------------------------------------------------------- |
-| `--base`   | Git base ref. Enables change status annotations (`✚`, `●`, `✔`) |
-| `--head`   | Git head ref. Defaults to the working tree when omitted         |
-| `--format` | Output format: `tree` (default) or `json`                       |
+| Flag       | Env              | Description                                                     |
+| ---------- | ---------------- | --------------------------------------------------------------- |
+| `--base`   | `WORKSPACE_BASE` | Git base ref. Enables change status annotations (`✚`, `●`, `✔`) |
+| `--head`   | `WORKSPACE_HEAD` | Git head ref. Defaults to the working tree when omitted         |
+| `--format` |                  | Output format: `tree` (default) or `json`                       |
 
 ## `workspace list`
 
@@ -31,21 +31,21 @@ Lists matching projects.
 
 ```sh
 workspace list
-workspace list --affected --base main
+workspace list -a --base main
 workspace list --lang go --tag deploy --format path
-workspace list --affected --base main --format json
+workspace list -a --base main --format json
 ```
 
-| Flag            | Description                                                          |
-| --------------- | -------------------------------------------------------------------- |
-| `--modified`    | Only directly modified projects (requires `--base`)                  |
-| `--affected`    | Modified and transitively dependent projects (requires `--base`)     |
-| `--base`        | Git base ref                                                         |
-| `--head`        | Git head ref (defaults to working tree)                              |
-| `--lang`        | Filter by language (repeatable)                                      |
-| `--tag`         | Filter by tag from `workspace.toml` (repeatable)                     |
-| `--format`      | Output format: `name` (default), `path`, or `json`                   |
-| `-q`, `--quiet` | Suppress output; exit 0 if at least one project matches, 1 otherwise |
+| Flag               | Env              | Description                                                          |
+| ------------------ | ---------------- | -------------------------------------------------------------------- |
+| `-m`, `--modified` |                  | Only directly modified projects (requires `--base`)                  |
+| `-a`, `--affected` |                  | Modified and transitively dependent projects (requires `--base`)     |
+| `--base`           | `WORKSPACE_BASE` | Git base ref                                                         |
+| `--head`           | `WORKSPACE_HEAD` | Git head ref (defaults to working tree)                              |
+| `--lang`           |                  | Filter by language (repeatable)                                      |
+| `--tag`            |                  | Filter by tag from `workspace.toml` (repeatable)                     |
+| `--format`         |                  | Output format: `name` (default), `path`, or `json`                   |
+| `-q`, `--quiet`    |                  | Suppress output; exit 0 if at least one project matches, 1 otherwise |
 
 ## `workspace run`
 
@@ -53,22 +53,22 @@ Runs a command inside each matching project directory, in dependency order.
 
 ```sh
 workspace run -- mise run test
-workspace run --affected --base main -- mise run check
+workspace run -a --base main -- mise run check
 workspace run -p api -p web -- make build
-workspace run --affected --base main -j 4 --keep-going -- mise run test
+workspace run -a --base main -j 4 --keep-going -- mise run test
 ```
 
-| Flag               | Description                                                      |
-| ------------------ | ---------------------------------------------------------------- |
-| `--modified`       | Only directly modified projects (requires `--base`)              |
-| `--affected`       | Modified and transitively dependent projects (requires `--base`) |
-| `--base`           | Git base ref                                                     |
-| `--head`           | Git head ref (defaults to working tree)                          |
-| `-p`, `--project`  | Explicit project name (repeatable)                               |
-| `--lang`           | Filter by language (repeatable)                                  |
-| `--tag`            | Filter by tag from `workspace.toml` (repeatable)                 |
-| `-j`, `--parallel` | Max concurrent projects per dependency wave (default `1`)        |
-| `--keep-going`     | Continue running remaining projects after failures               |
+| Flag               | Env              | Description                                                      |
+| ------------------ | ---------------- | ---------------------------------------------------------------- |
+| `-m`, `--modified` |                  | Only directly modified projects (requires `--base`)              |
+| `-a`, `--affected` |                  | Modified and transitively dependent projects (requires `--base`) |
+| `--base`           | `WORKSPACE_BASE` | Git base ref                                                     |
+| `--head`           | `WORKSPACE_HEAD` | Git head ref (defaults to working tree)                          |
+| `-p`, `--project`  |                  | Explicit project name (repeatable)                               |
+| `--lang`           |                  | Filter by language (repeatable)                                  |
+| `--tag`            |                  | Filter by tag from `workspace.toml` (repeatable)                 |
+| `-j`, `--parallel` |                  | Max concurrent projects per dependency wave (default `1`)        |
+| `--keep-going`     |                  | Continue running remaining projects after failures               |
 
 Each delegated process receives:
 
