@@ -3,6 +3,9 @@ name: docs
 on:
   push:
     branches: [main]
+    paths:
+      - "docs/**"
+      - "logo.png"
   workflow_dispatch:
 
 permissions:
@@ -15,35 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  detect:
-    runs-on: ubuntu-latest
-    outputs:
-      deploy: ${{ steps.check.outputs.deploy }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - uses: jdx/mise-action@v5
-        if: github.event_name != 'workflow_dispatch'
-
-      - id: check
-        name: Check if docs are affected
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          affected=$(go run ./cmd/workspace list --affected --base HEAD~1 --tag docs)
-          if [ -n "$affected" ]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          fi
-
   build:
-    needs: detect
-    if: needs.detect.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

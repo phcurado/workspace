@@ -2,13 +2,25 @@
 
 ## Install
 
-Install with Go:
+Install the latest release:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/phcurado/workspace/main/install.sh | sh
+```
+
+Or install with [mise](https://mise.jdx.dev):
+
+```sh
+mise use -g github:phcurado/workspace
+```
+
+Or with Go:
 
 ```sh
 go install github.com/phcurado/workspace/cmd/workspace@latest
 ```
 
-Or download a prebuilt binary from [GitHub Releases](https://github.com/phcurado/workspace/releases).
+Prebuilt binaries for Linux, macOS, and Windows are also available on [GitHub Releases](https://github.com/phcurado/workspace/releases).
 
 ## Inspect a repository
 

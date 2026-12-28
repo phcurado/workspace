@@ -29,6 +29,14 @@ Dart, .NET, Zig, or any other stack in the same repository.
 Install the latest release:
 
 ```sh
+curl -fsSL https://raw.githubusercontent.com/phcurado/workspace/main/install.sh | sh
+```
+
+Or with [mise](https://mise.jdx.dev) or Go:
+
+```sh
+mise use -g github:phcurado/workspace
+# or
 go install github.com/phcurado/workspace/cmd/workspace@latest
 ```
 
