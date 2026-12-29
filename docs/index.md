@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: workspace
-  text: Manage monorepos across languages
-  tagline: Find projects, build their dependency graph, check Git diffs, and run commands on affected projects in dependency order.
+  text: Project discovery and dependency graphs for monorepos
+  tagline: Find projects, map their dependencies, check what changed in Git, and run your own tools only where needed.
   image:
     src: /logo.png
     alt: workspace
@@ -20,12 +20,12 @@ hero:
       link: https://github.com/phcurado/workspace
 
 features:
-  - title: Automatic discovery
-    details: Walks the repository while respecting .gitignore and reads standard project manifests without requiring a config file.
-  - title: 16 ecosystems out of the box
-    details: Detects projects and in-repo dependencies for Go, JS/TS, Rust, Python, Elixir, Ruby, PHP, Dart, .NET, Zig, Swift, Maven, Gradle, Gleam, Terraform/OpenTofu, and Terragrunt.
-  - title: Delegates to your tools
-    details: Runs whatever command you pass (mise, make, just, go, pnpm, cargo) in dependency order instead of replacing your task runner.
-  - title: Git-aware filtering
-    details: Filter by modified, affected, language, or tag locally and in CI, with name, path, or JSON output.
+  - title: Works without config
+    details: Walks your repo, respects .gitignore, and reads standard manifests like go.mod, package.json, Cargo.toml, and pyproject.toml.
+  - title: Polyglot
+    details: Detects projects and local dependencies across 16 ecosystems, including Go, JS/TS, Rust, Python, Swift, Maven, Gradle, Terraform, and Terragrunt.
+  - title: Bring your own tools
+    details: Delegates to go, pnpm, cargo, mix, make, mise, or any shell command instead of defining tasks in a new config format.
+  - title: Local and CI
+    details: Diff against any Git ref to see what changed, run checks on affected projects, or pass JSON into a CI matrix.
 ---

@@ -20,8 +20,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: jdx/mise-action@v5
-
       - name: Install workspace
         run: curl -fsSL https://raw.githubusercontent.com/phcurado/workspace/main/install.sh | sh
 
@@ -29,22 +27,18 @@ jobs:
         run: workspace graph --base origin/main
 
       - name: Lint
-        run: workspace run --affected --base origin/main -- mise run lint
+        run: workspace run --affected --base origin/main -- make lint
 
       - name: Test
-        run: workspace run --affected --base origin/main -- mise run test
+        run: workspace run --affected --base origin/main -- make test
 
       - name: Build
-        run: workspace run --affected --base origin/main -- mise run build
+        run: workspace run --affected --base origin/main -- make build
 ```
 
-You can also export `WORKSPACE_BASE=origin/main` once (in `$GITHUB_ENV` or
-`env:`) to omit `--base` from each command.
+## Setting `WORKSPACE_BASE` once
 
-## Push to `main` and pull requests
-
-On a pull request, compare against the PR base branch (`origin/<base_ref>`). On
-a push to `main`, compare against `HEAD~1`:
+Set `WORKSPACE_BASE` once so you don't have to pass `--base` on every step:
 
 ```yaml
       - name: Set base ref
@@ -56,35 +50,36 @@ a push to `main`, compare against `HEAD~1`:
           fi
 
       - run: workspace graph
-      - run: workspace run --affected -- mise run test
+      - run: workspace run --affected -- make test
 ```
 
-## Filtering by tag or language
+## Filtering steps
 
-Scope a CI step to a subset of affected projects:
+Run a step only on specific languages or tags:
 
 ```sh
-workspace run --affected --base origin/main --lang go -- go test -race ./...
-workspace run --affected --base origin/main --tag deploy -- mise run deploy
+workspace run --affected --lang go -- go test -race ./...
+workspace run --affected --lang elixir -- mix test
+workspace run --affected --tag deploy -- make deploy
 ```
 
-Use `-q` (`--quiet`) when a script only needs a yes/no check:
+Use `-q` when a script only needs a yes/no check:
 
 ```sh
-workspace list --quiet --affected --base origin/main --tag deploy && ./scripts/notify.sh
+workspace list -q --affected -p docs && ./scripts/deploy-docs.sh
 ```
 
-## Parallel jobs
+## Running in parallel
 
-On a single runner, pass `-j` (`--parallel`) to run independent projects
-concurrently while still respecting dependency order:
+On one runner, use `-j` to run independent projects at the same time
+(dependencies still run first):
 
 ```sh
-workspace run --affected --base origin/main -j 4 -- mise run test
+workspace run --affected -j 4 -- make test
 ```
 
-To fan out across separate GitHub Actions runners, pass the JSON output of
-`workspace list` into a matrix:
+To run each affected project on its own runner, pass `workspace list --format
+json` into a matrix:
 
 ```yaml
 jobs:
@@ -110,8 +105,7 @@ jobs:
         project: ${{ fromJson(needs.plan.outputs.projects) }}
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
       - name: Test ${{ matrix.project.name }}
         working-directory: ${{ matrix.project.path }}
-        run: mise run test
+        run: make test
 ```

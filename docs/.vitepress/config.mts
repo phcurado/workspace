@@ -4,7 +4,7 @@ const base = process.env.DOCS_BASE || "/workspace/";
 
 export default defineConfig({
   title: "workspace",
-  description: "Manage monorepos across languages with minimal setup",
+  description: "Project discovery and dependency graphs for monorepos",
   base,
   cleanUrls: true,
   head: [

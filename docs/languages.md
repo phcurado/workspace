@@ -1,13 +1,11 @@
 # Languages
 
-Add a `workspace.toml` to any directory to include it as a project, even if its
-language is not listed below. A single directory can also contain multiple
-manifests (for example, `go.mod` and `package.json`), and dependency inference
-runs for all of them.
+`workspace` reads manifest files directly and does not run language compilers or
+package managers to build the graph.
 
-These ecosystems are detected automatically:
+## Supported ecosystems
 
-| Language             | Manifest                           | In-repo dependency inference                                       |
+| Language             | Manifest                           | Local dependency inference                                         |
 | -------------------- | ---------------------------------- | ------------------------------------------------------------------ |
 | Go                   | `go.mod`                           | `replace` directives and `go.work` modules                         |
 | JS / TS              | `package.json`                     | `workspace:`, `file:`, `link:`, and `portal:` deps                 |
@@ -26,5 +24,22 @@ These ecosystems are detected automatically:
 | Terraform / OpenTofu | `*.tf`, `*.tofu`                   | Local `module` `source` paths                                      |
 | Terragrunt           | `terragrunt.hcl`                   | Local `terraform.source`, `dependency.config_path`, `dependencies` |
 
-For cross-language or dynamic dependencies that static manifest parsing cannot
-see, declare `deps` or `watch` in the project's `workspace.toml`.
+## Multiple manifests
+
+A folder can have more than one manifest (for example `go.mod` and
+`package.json`, or `*.tf` and `terragrunt.hcl`). `workspace` detects all of them
+and combines their dependencies.
+
+## Other folders
+
+Drop a `workspace.toml` in any folder (Lua, shell scripts, Dockerfiles,
+Kubernetes manifests, docs) to include it in the graph:
+
+```toml
+tags = ["infra"]
+deps = ["platform"]
+```
+
+Path-based references (like Terragrunt `terraform.source` pointing to a
+Terraform module) resolve across ecosystems automatically. Anything else can be
+added with `deps` or `watch` in `workspace.toml`.
