@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sort"
 
@@ -25,37 +24,14 @@ func listCommand(root string) *cli.Command {
 			if cmd.Args().Len() > 0 {
 				return usageErr(fmt.Errorf("list: unexpected arguments: %v", cmd.Args().Slice()))
 			}
-			base := cmd.String("base")
-			scope, err := resolveChangeScope(cmd.Bool("modified"), cmd.Bool("affected"), base)
-			if err != nil {
-				return usageErr(fmt.Errorf("list: %w", err))
-			}
 			format, err := parseFormat(cmd.String("format"), FormatName, FormatPath, FormatJSON)
 			if err != nil {
 				return usageErr(fmt.Errorf("list: %w", err))
 			}
-			langs, err := parseLanguages(cmd.StringSlice("lang"))
-			if err != nil {
-				return usageErr(fmt.Errorf("list: %w", err))
-			}
 
-			projects, g, err := project.Load(ctx, root)
+			projects, _, selected, err := loadFilteredProjects(ctx, cmd, root, CommandList)
 			if err != nil {
-				return &exitError{code: 1, err: fmt.Errorf("list: %w", err)}
-			}
-			selected, err := project.Filter(ctx, root, projects, g, project.FilterOptions{
-				Scope:     scope,
-				Base:      base,
-				Head:      cmd.String("head"),
-				Only:      cmd.StringSlice("project"),
-				Languages: langs,
-				Tags:      cmd.StringSlice("tag"),
-			})
-			if err != nil {
-				if errors.Is(err, project.ErrUnknownProject) {
-					return usageErr(fmt.Errorf("list: %w", err))
-				}
-				return &exitError{code: 1, err: fmt.Errorf("list: %w", err)}
+				return err
 			}
 
 			if cmd.Bool("quiet") {

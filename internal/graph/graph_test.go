@@ -8,7 +8,7 @@ import (
 	"github.com/phcurado/workspace/internal/graph"
 )
 
-func TestTopoStatusAndWaves(t *testing.T) {
+func TestStatusAndWaves(t *testing.T) {
 	g, err := graph.Build(
 		[]string{"api", "core", "ui", "web"},
 		map[string][]string{
@@ -18,15 +18,6 @@ func TestTopoStatusAndWaves(t *testing.T) {
 	)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
-	}
-
-	topo := g.Topo()
-	pos := make(map[string]int, len(topo))
-	for i, n := range topo {
-		pos[n] = i
-	}
-	if pos["core"] > pos["api"] || pos["core"] > pos["web"] || pos["ui"] > pos["web"] {
-		t.Fatalf("invalid topo order: %v", topo)
 	}
 
 	st := g.Status(map[string]bool{"core": true})

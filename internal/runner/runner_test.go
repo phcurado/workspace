@@ -52,3 +52,23 @@ func TestRunParallelAndKeepGoing(t *testing.T) {
 		t.Fatalf("expected aligned gutter output, got %q", out.String())
 	}
 }
+
+func TestRunSerialStopsOnFailure(t *testing.T) {
+	waves := [][]runner.Job{
+		{{Project: "first", RelPath: "packages/first", Dir: t.TempDir()}},
+		{{Project: "second", RelPath: "apps/second", Dir: t.TempDir()}},
+	}
+	var out, errb bytes.Buffer
+	res := runner.Run(t.Context(), waves, runner.Options{
+		RepoRoot: "/repo",
+		Command:  []string{"sh", "-c", `echo "$WORKSPACE_PROJECT"; exit 1`},
+		Stdout:   &out,
+		Stderr:   &errb,
+	})
+	if res.Failures != 1 {
+		t.Fatalf("failures = %d, want 1", res.Failures)
+	}
+	if out.String() != "first\n" {
+		t.Fatalf("stdout = %q, want only first wave to run", out.String())
+	}
+}

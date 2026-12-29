@@ -17,11 +17,11 @@ import (
 var ErrBaseRequired = errors.New("base ref is required")
 
 // RepoRoot resolves the top-level directory of the git repository containing
-// startDir. Outside a git repository it returns (absStartDir, false, nil).
-func RepoRoot(ctx context.Context, startDir string) (string, bool, error) {
+// startDir. Outside a git repository it returns the absolute startDir.
+func RepoRoot(ctx context.Context, startDir string) (string, error) {
 	abs, err := filepath.Abs(startDir)
 	if err != nil {
-		return "", false, err
+		return "", err
 	}
 	cmd := exec.CommandContext(ctx, "git", "rev-parse", "--show-toplevel")
 	cmd.Dir = abs
@@ -31,15 +31,15 @@ func RepoRoot(ctx context.Context, startDir string) (string, bool, error) {
 	if err := cmd.Run(); err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
-			return abs, false, nil
+			return abs, nil
 		}
-		return "", false, err
+		return "", err
 	}
 	root := strings.TrimSpace(out.String())
 	if root == "" {
-		return abs, false, nil
+		return abs, nil
 	}
-	return root, true, nil
+	return root, nil
 }
 
 // ChangedFiles returns sorted, repo-relative slash paths that changed.

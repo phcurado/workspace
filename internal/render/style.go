@@ -49,8 +49,7 @@ func ShouldColor(w io.Writer) bool {
 	return IsInteractive(w)
 }
 
-// IsTTY reports whether w is an interactive terminal device.
-func IsTTY(w io.Writer) bool {
+func isTTY(w io.Writer) bool {
 	if f, ok := w.(*os.File); ok {
 		if info, err := f.Stat(); err == nil && (info.Mode()&os.ModeCharDevice) != 0 {
 			return true
@@ -62,7 +61,7 @@ func IsTTY(w io.Writer) bool {
 // IsInteractive reports whether w is a terminal or CI log stream where visual
 // output decoration (like left-rail prefixes) is appropriate.
 func IsInteractive(w io.Writer) bool {
-	return IsTTY(w) || (isStdio(w) && os.Getenv("GITHUB_ACTIONS") == "true")
+	return isTTY(w) || (isStdio(w) && os.Getenv("GITHUB_ACTIONS") == "true")
 }
 
 func isStdio(w io.Writer) bool {
@@ -74,7 +73,7 @@ func RunHeader(w io.Writer, color, icons bool, project string, lang ecosystem.La
 	if !first {
 		_, _ = fmt.Fprintln(w)
 	}
-	nameColor := ansiBold + ecosystemANSI(lang)
+	nameColor := ansiBold + languageANSI(lang, ansiCyan)
 	prefix := ""
 	if icons {
 		if icon := formatIcon(color, lang); icon != "" {
@@ -114,7 +113,7 @@ func RunFailed(w io.Writer, color bool, d time.Duration, err error) {
 // used during parallel execution when output lines interleave.
 func RunGutter(color bool, project string, lang ecosystem.Language, width int) string {
 	pad := max(width-utf8.RuneCountInString(project), 0)
-	nameColor := ansiBold + ecosystemANSI(lang)
+	nameColor := ansiBold + languageANSI(lang, ansiCyan)
 	return paint(color, nameColor, project) + strings.Repeat(" ", pad) + " " + paint(color, ansiDim, "│") + " "
 }
 
@@ -174,23 +173,17 @@ func paint(enabled bool, code, text string) string {
 	return code + text + ansiReset
 }
 
-func ecosystemANSI(lang ecosystem.Language) string {
+func languageANSI(lang ecosystem.Language, fallback string) string {
 	if eco, ok := ecosystem.Lookup(lang); ok {
 		if c, ok := colorCodes[eco.Color]; ok {
 			return c
 		}
 	}
-	return ansiCyan
+	return fallback
 }
 
 func formatLanguage(enabled bool, lang ecosystem.Language) string {
-	code := ansiDim
-	if eco, ok := ecosystem.Lookup(lang); ok {
-		if c, ok := colorCodes[eco.Color]; ok {
-			code = c
-		}
-	}
-	return paint(enabled, code, string(lang))
+	return paint(enabled, languageANSI(lang, ansiDim), string(lang))
 }
 
 func formatIcon(enabled bool, lang ecosystem.Language) string {
@@ -198,9 +191,5 @@ func formatIcon(enabled bool, lang ecosystem.Language) string {
 	if !ok || eco.Icon == "" {
 		return ""
 	}
-	code := ansiDim
-	if c, ok := colorCodes[eco.Color]; ok {
-		code = c
-	}
-	return paint(enabled, code, eco.Icon)
+	return paint(enabled, languageANSI(lang, ansiDim), eco.Icon)
 }

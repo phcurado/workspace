@@ -27,7 +27,7 @@ func run() int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	root, _, err := git.RepoRoot(ctx, cwd)
+	root, err := git.RepoRoot(ctx, cwd)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

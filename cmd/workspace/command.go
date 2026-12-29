@@ -11,6 +11,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/phcurado/workspace/internal/ecosystem"
+	"github.com/phcurado/workspace/internal/graph"
 	"github.com/phcurado/workspace/internal/project"
 )
 
@@ -140,6 +141,38 @@ func resolveChangeScope(modified, affected bool, base string) (project.ChangeSco
 	default:
 		return project.ScopeAll, nil
 	}
+}
+
+func loadFilteredProjects(ctx context.Context, cmd *cli.Command, root string, name Command) ([]project.Project, *graph.Graph, map[string]bool, error) {
+	base := cmd.String("base")
+	scope, err := resolveChangeScope(cmd.Bool("modified"), cmd.Bool("affected"), base)
+	if err != nil {
+		return nil, nil, nil, usageErr(fmt.Errorf("%s: %w", name, err))
+	}
+	langs, err := parseLanguages(cmd.StringSlice("lang"))
+	if err != nil {
+		return nil, nil, nil, usageErr(fmt.Errorf("%s: %w", name, err))
+	}
+
+	projects, g, err := project.Load(ctx, root)
+	if err != nil {
+		return nil, nil, nil, &exitError{code: 1, err: fmt.Errorf("%s: %w", name, err)}
+	}
+	selected, err := project.Filter(ctx, root, projects, g, project.FilterOptions{
+		Scope:     scope,
+		Base:      base,
+		Head:      cmd.String("head"),
+		Only:      cmd.StringSlice("project"),
+		Languages: langs,
+		Tags:      cmd.StringSlice("tag"),
+	})
+	if err != nil {
+		if errors.Is(err, project.ErrUnknownProject) {
+			return nil, nil, nil, usageErr(fmt.Errorf("%s: %w", name, err))
+		}
+		return nil, nil, nil, &exitError{code: 1, err: fmt.Errorf("%s: %w", name, err)}
+	}
+	return projects, g, selected, nil
 }
 
 func refFlags() []cli.Flag {

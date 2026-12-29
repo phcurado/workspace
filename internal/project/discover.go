@@ -88,19 +88,7 @@ var defaultSkipDirs = map[string]bool{
 
 // Discover scans root using the built-in language ecosystems and optional workspace.toml files.
 func Discover(ctx context.Context, root string) ([]Project, error) {
-	return DiscoverWith(ctx, root, ecosystem.Default())
-}
-
-type discoveryCandidate struct {
-	rel    string
-	absDir string
-	langs  []ecosystem.Language
-	meta   map[ecosystem.Language]ecosystem.Meta
-	cfg    config.Project
-}
-
-// DiscoverWith scans root using the supplied ecosystems.
-func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosystem) ([]Project, error) {
+	ecosystems := ecosystem.Default()
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -131,17 +119,9 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 			if !includeRoot {
 				return nil
 			}
-			meta := make(map[ecosystem.Language]ecosystem.Meta)
-			var langs []ecosystem.Language
-			for _, eco := range ecosystems {
-				m, ok, err := eco.Detect(absRoot)
-				if err != nil {
-					return fmt.Errorf(". (%s): %w", eco.Language, err)
-				}
-				if ok {
-					langs = append(langs, eco.Language)
-					meta[eco.Language] = m
-				}
+			langs, meta, err := detectEcosystems(absRoot, ".", ecosystems)
+			if err != nil {
+				return err
 			}
 			var rcfg config.Project
 			if rootCfg.Root != nil {
@@ -177,17 +157,9 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 			return err
 		}
 
-		meta := make(map[ecosystem.Language]ecosystem.Meta)
-		var langs []ecosystem.Language
-		for _, eco := range ecosystems {
-			m, ok, err := eco.Detect(path)
-			if err != nil {
-				return fmt.Errorf("%s (%s): %w", rel, eco.Language, err)
-			}
-			if ok {
-				langs = append(langs, eco.Language)
-				meta[eco.Language] = m
-			}
+		langs, meta, err := detectEcosystems(path, rel, ecosystems)
+		if err != nil {
+			return err
 		}
 
 		if !hasCfg && len(langs) == 0 {
@@ -355,6 +327,30 @@ func EvaluateChanges(ctx context.Context, root, base, head string, projects []Pr
 		IgnoreChanges: rootCfg.IgnoreChanges,
 	})
 	return g.Status(mod), nil
+}
+
+type discoveryCandidate struct {
+	rel    string
+	absDir string
+	langs  []ecosystem.Language
+	meta   map[ecosystem.Language]ecosystem.Meta
+	cfg    config.Project
+}
+
+func detectEcosystems(dir, label string, ecosystems []ecosystem.Ecosystem) ([]ecosystem.Language, map[ecosystem.Language]ecosystem.Meta, error) {
+	meta := make(map[ecosystem.Language]ecosystem.Meta)
+	var langs []ecosystem.Language
+	for _, eco := range ecosystems {
+		m, ok, err := eco.Detect(dir)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%s (%s): %w", label, eco.Language, err)
+		}
+		if ok {
+			langs = append(langs, eco.Language)
+			meta[eco.Language] = m
+		}
+	}
+	return langs, meta, nil
 }
 
 func resolveProjectNames(candidates []discoveryCandidate) ([]string, error) {

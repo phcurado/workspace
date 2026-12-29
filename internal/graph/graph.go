@@ -114,46 +114,6 @@ func Build(nodes []string, deps map[string][]string) (*Graph, error) {
 	return g, nil
 }
 
-// Nodes returns a copy of the graph's project names.
-func (g *Graph) Nodes() []string {
-	out := make([]string, len(g.nodes))
-	copy(out, g.nodes)
-	return out
-}
-
-// Deps returns the direct dependencies of name.
-func (g *Graph) Deps(name string) []string {
-	return append([]string(nil), g.deps[name]...)
-}
-
-// Topo returns all nodes in dependency-first order (deps before dependents).
-func (g *Graph) Topo() []string {
-	indeg := make(map[string]int, len(g.nodes))
-	ready := make([]string, 0, len(g.nodes))
-	for _, n := range g.nodes {
-		indeg[n] = len(g.deps[n])
-		if indeg[n] == 0 {
-			ready = append(ready, n)
-		}
-	}
-	sort.SliceStable(ready, func(i, j int) bool { return g.index[ready[i]] < g.index[ready[j]] })
-
-	out := make([]string, 0, len(g.nodes))
-	for len(ready) > 0 {
-		n := ready[0]
-		ready = ready[1:]
-		out = append(out, n)
-		for _, dependent := range g.revDeps[n] {
-			indeg[dependent]--
-			if indeg[dependent] == 0 {
-				ready = append(ready, dependent)
-			}
-		}
-		sort.SliceStable(ready, func(i, j int) bool { return g.index[ready[i]] < g.index[ready[j]] })
-	}
-	return out
-}
-
 // TopoWaves partitions the selected nodes into dependency-ordered waves.
 // Transitive dependencies are preserved even when intermediate nodes are unselected.
 func (g *Graph) TopoWaves(selected map[string]bool) [][]string {

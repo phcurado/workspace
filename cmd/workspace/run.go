@@ -28,37 +28,14 @@ func runCommand(root string) *cli.Command {
 			if len(cmdArgs) == 0 {
 				return usageErr(errors.New("run: command is required (e.g. workspace run --affected --base main -- mise run test)"))
 			}
-			base := cmd.String("base")
-			scope, err := resolveChangeScope(cmd.Bool("modified"), cmd.Bool("affected"), base)
-			if err != nil {
-				return usageErr(fmt.Errorf("run: %w", err))
-			}
-			langs, err := parseLanguages(cmd.StringSlice("lang"))
-			if err != nil {
-				return usageErr(fmt.Errorf("run: %w", err))
-			}
 			parallel := cmd.Int("parallel")
 			if parallel < 1 {
 				return usageErr(errors.New("run: -j/--parallel must be >= 1"))
 			}
 
-			projects, g, err := project.Load(ctx, root)
+			projects, g, selected, err := loadFilteredProjects(ctx, cmd, root, CommandRun)
 			if err != nil {
-				return &exitError{code: 1, err: fmt.Errorf("run: %w", err)}
-			}
-			selected, err := project.Filter(ctx, root, projects, g, project.FilterOptions{
-				Scope:     scope,
-				Base:      base,
-				Head:      cmd.String("head"),
-				Only:      cmd.StringSlice("project"),
-				Languages: langs,
-				Tags:      cmd.StringSlice("tag"),
-			})
-			if err != nil {
-				if errors.Is(err, project.ErrUnknownProject) {
-					return usageErr(fmt.Errorf("run: %w", err))
-				}
-				return &exitError{code: 1, err: fmt.Errorf("run: %w", err)}
+				return err
 			}
 
 			stderr := cmd.Root().ErrWriter

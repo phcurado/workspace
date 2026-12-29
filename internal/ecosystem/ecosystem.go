@@ -111,31 +111,22 @@ type Ecosystem struct {
 	UsesRoot func(root string) (bool, error)
 }
 
-var byLanguage = map[Language]Ecosystem{
-	LangGo:         Go,
-	LangJS:         JS,
-	LangRust:       Rust,
-	LangPython:     Python,
-	LangElixir:     Elixir,
-	LangRuby:       Ruby,
-	LangPHP:        PHP,
-	LangDart:       Dart,
-	LangDotNet:     DotNet,
-	LangZig:        Zig,
-	LangSwift:      Swift,
-	LangMaven:      Maven,
-	LangGradle:     Gradle,
-	LangGleam:      Gleam,
-	LangTerraform:  Terraform,
-	LangTerragrunt: Terragrunt,
+var allEcosystems = []Ecosystem{
+	Go, JS, Rust, Python, Elixir, Ruby, PHP, Dart, DotNet, Zig,
+	Swift, Maven, Gradle, Gleam, Terraform, Terragrunt,
 }
+
+var byLanguage = func() map[Language]Ecosystem {
+	m := make(map[Language]Ecosystem, len(allEcosystems))
+	for _, eco := range allEcosystems {
+		m[eco.Language] = eco
+	}
+	return m
+}()
 
 // Default returns the built-in language ecosystems in deterministic order.
 func Default() []Ecosystem {
-	return []Ecosystem{
-		Go, JS, Rust, Python, Elixir, Ruby, PHP, Dart, DotNet, Zig,
-		Swift, Maven, Gradle, Gleam, Terraform, Terragrunt,
-	}
+	return append([]Ecosystem(nil), allEcosystems...)
 }
 
 // Lookup returns the built-in Ecosystem for lang.

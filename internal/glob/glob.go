@@ -13,15 +13,7 @@ func Validate(pattern string) error {
 	if p == "" {
 		return nil
 	}
-	for seg := range strings.SplitSeq(p, "/") {
-		if seg == "**" {
-			continue
-		}
-		if _, err := path.Match(seg, ""); err != nil {
-			return err
-		}
-	}
-	return nil
+	return validateSegments(strings.Split(p, "/"))
 }
 
 // Match reports whether name matches pattern.
@@ -54,14 +46,21 @@ func normalize(s string) string {
 	return s
 }
 
-func matchSegments(pSegs, nSegs []string) (bool, error) {
-	for _, seg := range pSegs {
+func validateSegments(segs []string) error {
+	for _, seg := range segs {
 		if seg == "**" {
 			continue
 		}
 		if _, err := path.Match(seg, ""); err != nil {
-			return false, err
+			return err
 		}
+	}
+	return nil
+}
+
+func matchSegments(pSegs, nSegs []string) (bool, error) {
+	if err := validateSegments(pSegs); err != nil {
+		return false, err
 	}
 
 	type state struct{ pi, ni int }
