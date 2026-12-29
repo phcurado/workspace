@@ -36,7 +36,6 @@ jobs:
             ~/.npm
           key: ci-${{ runner.os }}-${{ hashFiles('mise.toml', 'docs/mise.toml', 'dprint.json', 'go.mod', 'go.sum', 'docs/package-lock.json') }}
           restore-keys: ci-${{ runner.os }}-
-          save-always: true
 
       - name: Setup workspace
         run: |
