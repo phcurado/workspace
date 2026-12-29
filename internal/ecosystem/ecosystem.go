@@ -106,6 +106,9 @@ type Ecosystem struct {
 	Icon         string
 	Detect       func(dir string) (Meta, bool, error)
 	Dependencies func(p Target, repo Repo) ([]string, error)
+	// UsesRoot optionally reports whether a root-level workspace manifest
+	// explicitly includes "." as a project.
+	UsesRoot func(root string) (bool, error)
 }
 
 var byLanguage = map[Language]Ecosystem{

@@ -115,7 +115,7 @@ func DiscoverWith(ctx context.Context, root string, ecosystems []ecosystem.Ecosy
 	var candidates []discoveryCandidate
 	var candidateRels []string
 
-	includeRoot, err := shouldIncludeRoot(absRoot, rootCfg)
+	includeRoot, err := shouldIncludeRoot(absRoot, rootCfg, ecosystems)
 	if err != nil {
 		return nil, err
 	}
@@ -422,14 +422,26 @@ func resolveProjectNames(candidates []discoveryCandidate) ([]string, error) {
 	}
 }
 
-func shouldIncludeRoot(absRoot string, rootCfg config.Root) (bool, error) {
+func shouldIncludeRoot(absRoot string, rootCfg config.Root, ecosystems []ecosystem.Ecosystem) (bool, error) {
 	if rootCfg.Root != nil {
 		return true, nil
 	}
 	if len(rootCfg.Projects) > 0 {
 		return glob.MatchAny(rootCfg.Projects, "."), nil
 	}
-	return ecosystem.GoWorkUsesRoot(absRoot)
+	for _, eco := range ecosystems {
+		if eco.UsesRoot == nil {
+			continue
+		}
+		ok, err := eco.UsesRoot(absRoot)
+		if err != nil {
+			return false, err
+		}
+		if ok {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func dedupSorted(in []string) []string {

@@ -7,6 +7,23 @@ import (
 	"strings"
 )
 
+// Validate reports whether pattern has valid glob syntax.
+func Validate(pattern string) error {
+	p := normalize(pattern)
+	if p == "" {
+		return nil
+	}
+	for seg := range strings.SplitSeq(p, "/") {
+		if seg == "**" {
+			continue
+		}
+		if _, err := path.Match(seg, ""); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Match reports whether name matches pattern.
 // Both pattern and name are normalized to forward slashes and stripped of any
 // leading "./". `**` matches zero or more path segments; within a single

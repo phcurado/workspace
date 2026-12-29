@@ -3,6 +3,7 @@ package config_test
 import (
 	"errors"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -87,6 +88,26 @@ func TestLoadStrictRejectsUnknownKey(t *testing.T) {
 	var ukErr *config.UnknownKeysError
 	if !errors.As(err, &ukErr) || !reflect.DeepEqual(ukErr.Keys, []string{"bogus"}) {
 		t.Fatalf("unexpected UnknownKeysError: %+v", ukErr)
+	}
+}
+
+func TestLoadRejectsInvalidGlob(t *testing.T) {
+	rootDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(rootDir, config.Filename), []byte("ignore = [\"apps/[bad\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := config.LoadRoot(rootDir)
+	if !errors.Is(err, config.ErrInvalidGlob) || !errors.Is(err, path.ErrBadPattern) {
+		t.Fatalf("LoadRoot invalid glob err = %v, want ErrInvalidGlob + ErrBadPattern", err)
+	}
+
+	projDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(projDir, config.Filename), []byte("watch = [\"shared/[bad\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = config.LoadProject(projDir)
+	if !errors.Is(err, config.ErrInvalidGlob) || !errors.Is(err, path.ErrBadPattern) {
+		t.Fatalf("LoadProject invalid glob err = %v, want ErrInvalidGlob + ErrBadPattern", err)
 	}
 }
 

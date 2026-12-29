@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/phcurado/workspace/internal/glob"
 )
 
 // Filename is the configuration filename used at both the repo root and inside
@@ -19,6 +21,8 @@ const Filename = "workspace.toml"
 var (
 	// ErrUnknownKey is returned when a workspace.toml contains unrecognized keys.
 	ErrUnknownKey = errors.New("unknown config key")
+	// ErrInvalidGlob is returned when a workspace.toml contains a malformed glob pattern.
+	ErrInvalidGlob = errors.New("invalid glob pattern")
 	// ErrAlreadyExists is returned by WriteStarter when workspace.toml is already present.
 	ErrAlreadyExists = errors.New("config file already exists")
 )
@@ -76,16 +80,54 @@ const starterTemplate = `# workspace.toml (optional)
 
 // LoadRoot reads <root>/workspace.toml. Missing file returns zero config, false, nil.
 func LoadRoot(root string) (Root, bool, error) {
+	path := filepath.Join(root, Filename)
 	var cfg Root
-	ok, err := decodeStrict(filepath.Join(root, Filename), &cfg)
-	return cfg, ok, err
+	ok, err := decodeStrict(path, &cfg)
+	if err != nil || !ok {
+		return cfg, ok, err
+	}
+	for _, check := range []struct {
+		field    string
+		patterns []string
+	}{
+		{"ignore", cfg.Ignore},
+		{"projects", cfg.Projects},
+		{"watch", cfg.Watch},
+		{"ignore_changes", cfg.IgnoreChanges},
+	} {
+		if err := validateGlobs(path, check.field, check.patterns); err != nil {
+			return Root{}, false, err
+		}
+	}
+	if cfg.Root != nil {
+		if err := validateGlobs(path, "root.watch", cfg.Root.Watch); err != nil {
+			return Root{}, false, err
+		}
+	}
+	return cfg, true, nil
 }
 
 // LoadProject reads <projectDir>/workspace.toml. Missing file returns zero config, false, nil.
 func LoadProject(projectDir string) (Project, bool, error) {
+	path := filepath.Join(projectDir, Filename)
 	var cfg Project
-	ok, err := decodeStrict(filepath.Join(projectDir, Filename), &cfg)
-	return cfg, ok, err
+	ok, err := decodeStrict(path, &cfg)
+	if err != nil || !ok {
+		return cfg, ok, err
+	}
+	if err := validateGlobs(path, "watch", cfg.Watch); err != nil {
+		return Project{}, false, err
+	}
+	return cfg, true, nil
+}
+
+func validateGlobs(path, field string, patterns []string) error {
+	for _, p := range patterns {
+		if err := glob.Validate(p); err != nil {
+			return fmt.Errorf("parse %s: %s %q: %w: %w", path, field, p, ErrInvalidGlob, err)
+		}
+	}
+	return nil
 }
 
 // WriteStarter creates a starter <root>/workspace.toml, returning ErrAlreadyExists if present.

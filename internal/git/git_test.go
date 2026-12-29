@@ -1,7 +1,6 @@
 package git_test
 
 import (
-	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -46,7 +45,7 @@ func writeFile(t *testing.T, path, content string) {
 }
 
 func TestChangedFilesRequiresBase(t *testing.T) {
-	_, err := git.ChangedFiles(context.Background(), t.TempDir(), "", "")
+	_, err := git.ChangedFiles(t.Context(), t.TempDir(), "", "")
 	if !errors.Is(err, git.ErrBaseRequired) {
 		t.Fatalf("expected ErrBaseRequired, got %v", err)
 	}

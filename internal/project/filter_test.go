@@ -48,3 +48,18 @@ func TestFilterUnknownProject(t *testing.T) {
 		t.Fatalf("expected ErrUnknownProject, got %v", err)
 	}
 }
+
+func TestFilterRejectsInvalidScope(t *testing.T) {
+	projects := []project.Project{{Name: "api", Path: "apps/api"}}
+	g, err := project.BuildGraph(projects)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = project.Filter(t.Context(), t.TempDir(), projects, g, project.FilterOptions{
+		Scope: project.ChangeScope("bogus"),
+	})
+	if !errors.Is(err, project.ErrInvalidScope) {
+		t.Fatalf("expected ErrInvalidScope, got %v", err)
+	}
+}

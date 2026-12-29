@@ -2,11 +2,16 @@ package project
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/phcurado/workspace/internal/ecosystem"
 	"github.com/phcurado/workspace/internal/graph"
 )
+
+// ErrInvalidScope is returned when Filter receives an unrecognized ChangeScope.
+var ErrInvalidScope = errors.New("invalid change scope")
 
 // ChangeScope selects how git change status narrows the matched project set.
 type ChangeScope string
@@ -65,6 +70,8 @@ func Filter(ctx context.Context, root string, projects []Project, g *graph.Graph
 			}
 		}
 	case ScopeAll, "":
+	default:
+		return nil, fmt.Errorf("%w: %q", ErrInvalidScope, opts.Scope)
 	}
 
 	if len(opts.Languages) > 0 {

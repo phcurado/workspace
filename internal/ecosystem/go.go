@@ -14,11 +14,10 @@ var Go = Ecosystem{
 	Icon:         "\U000f07d3",
 	Detect:       detectGo,
 	Dependencies: depsGo,
+	UsesRoot:     goWorkUsesRoot,
 }
 
-// GoWorkUsesRoot reports whether <root>/go.work exists and explicitly includes
-// the repository root "." in a use directive.
-func GoWorkUsesRoot(root string) (bool, error) {
+func goWorkUsesRoot(root string) (bool, error) {
 	path := filepath.Join(root, "go.work")
 	data, ok, err := readOptional(path)
 	if err != nil || !ok {
